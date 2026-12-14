@@ -1,0 +1,20 @@
+# Dependencies and test output
+node_modules/
+coverage/
+
+# Logs and OS metadata
+*.log
+.DS_Store
+Thumbs.db
+
+# Local environment and editor settings
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/
+
+# Build, archive, and temporary files
+dist/
+tmp/
+*.tgz

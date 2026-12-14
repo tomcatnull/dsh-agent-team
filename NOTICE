@@ -1,0 +1,50 @@
+dsh-agent-team
+Copyright 2026 dsh-agent-team contributors
+
+本项目采用 Apache License, Version 2.0，完整文本见 LICENSE。
+
+第三方内置数据
+==============
+
+data/experts.json 中的专家元数据与中文 persona 来自
+@michengai/dsh-agency-agents 1.4.7：
+https://github.com/MichengAI/dsh-agency-agents
+
+dsh-agency-agents
+Copyright 2026 dsh-agency-agents contributors
+
+上游项目的 TypeScript 源码、构建脚本与项目文档采用 Apache License 2.0。
+
+根据上游 NOTICE，assets/agency-agents 与 assets/agency-agents-zh 中分发的
+智能体 persona 快照来源于：
+
+https://github.com/msitarzewski/agency-agents
+Copyright (c) 2025 AgentLand Contributors
+
+https://github.com/jnMetaCode/agency-agents-zh
+Copyright (c) 2025 Michael Sitarzewski（英文原版）
+Copyright (c) 2026 jnMetaCode（中文翻译与本地化）
+
+该部分继续采用 MIT License。数据/experts.json 随本插件分发时保留上述来源、
+署名与许可声明；这些 persona 快照不因其被打包进本插件而改变许可。
+
+MIT License
+===========
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
