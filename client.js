@@ -34,7 +34,6 @@ window.__ModuleLoader__.load({
       }),
     });
     const TASK_STATUSES = ['backlog', 'ready', 'in_progress', 'review', 'done', 'blocked'];
-    const TASK_PIPELINE_STAGES = Object.freeze(['backlog', 'ready', 'in_progress', 'review', 'done']);
     const PROJECT_DETAIL_TABS = Object.freeze([
       { id: 'overview', labelKey: 'projectTabOverview' },
       { id: 'pipeline', labelKey: 'projectTabPipeline' },
@@ -423,9 +422,19 @@ window.__ModuleLoader__.load({
       projectStats: '项目统计',
       projectTabsLabel: '项目视图',
       projectTabOverview: '概览',
-      projectTabPipeline: '任务流水线',
+      projectTabPipeline: '任务时间线',
       projectTabBoard: '看板',
       projectTabMembers: '成员',
+      timelineSummary: '时间线摘要',
+      timelineAriaLabel: '任务时间线',
+      timelineLegend: '任务状态',
+      timelineOrderHint: '按创建时间与依赖关系稳定排序；阻塞任务保留在时间线中。',
+      timelineBlockedMarker: '阻断',
+      timelineOpenTask: '打开任务详情：{title}',
+      timelineAcceptanceProgress: '验收 {done} / {total}',
+      timelineBottleneckBlocked: '瓶颈提示：{count} 项任务被阻塞，请优先处理依赖或验收。',
+      timelineBottleneckStage: '瓶颈提示：{stage}当前积压 {count} 项任务。',
+      timelineHealthy: '时间线运行正常，暂无阻塞任务。',
       pipelineSummary: '流水线摘要',
       pipelineStagesLabel: '任务阶段流水线',
       pipelineBottleneckBlocked: '瓶颈提示：{count} 项任务被阻塞，请优先处理依赖或验收。',
@@ -988,9 +997,19 @@ window.__ModuleLoader__.load({
       projectStats: 'Project statistics',
       projectTabsLabel: 'Project views',
       projectTabOverview: 'Overview',
-      projectTabPipeline: 'Task pipeline',
+      projectTabPipeline: 'Task timeline',
       projectTabBoard: 'Board',
       projectTabMembers: 'Members',
+      timelineSummary: 'Timeline summary',
+      timelineAriaLabel: 'Task timeline',
+      timelineLegend: 'Task statuses',
+      timelineOrderHint: 'Stably ordered by creation time and dependencies; blocked tasks remain visible.',
+      timelineBlockedMarker: 'Blocked',
+      timelineOpenTask: 'Open task details: {title}',
+      timelineAcceptanceProgress: 'Acceptance {done} / {total}',
+      timelineBottleneckBlocked: 'Bottleneck: {count} tasks are blocked. Resolve dependencies or acceptance issues first.',
+      timelineBottleneckStage: 'Bottleneck: {stage} currently has {count} queued tasks.',
+      timelineHealthy: 'The timeline is healthy with no blocked tasks.',
       pipelineSummary: 'Pipeline summary',
       pipelineStagesLabel: 'Task stage pipeline',
       pipelineBottleneckBlocked: 'Bottleneck: {count} tasks are blocked. Resolve dependencies or acceptance issues first.',
@@ -1345,27 +1364,69 @@ window.__ModuleLoader__.load({
 .at-project-tab[aria-selected="true"]{border-bottom-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}
 .at-project-tabpanel{min-width:0}
 .at-project-tabpanel[hidden]{display:none}
-.at-pipeline{display:grid;gap:14px;min-width:0}
-.at-pipeline-summary{padding:14px 16px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1)}
-.at-pipeline-summary .at-panel-title{margin-bottom:10px}
-.at-pipeline-metrics{display:flex;flex-wrap:wrap;gap:7px 16px;color:var(--dsw-alias-label-secondary);font-size:12px}
-.at-pipeline-metric{min-width:0;font-variant-numeric:tabular-nums}
-.at-pipeline-metric strong{margin-left:5px;color:var(--dsw-alias-label-primary);font-weight:650}
-.at-pipeline-hint{margin:10px 0 0;color:var(--dsw-alias-label-secondary);font-size:12px}
-.at-pipeline-hint-warn{color:var(--dsw-alias-state-warn-primary)}
-.at-pipeline-hint-ok{color:var(--dsw-alias-state-success-primary)}
-.at-pipeline-scroll{overflow-x:auto;padding-bottom:10px}
-.at-pipeline-flow{display:flex;align-items:stretch;gap:10px;min-width:1180px}
-.at-pipeline-stage{flex:1 1 0;min-width:200px;padding:12px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1)}
-.at-pipeline-stage-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;padding:0 2px}
-.at-pipeline-stage-title{margin:0;font-size:12px;font-weight:650}
-.at-pipeline-stage-count{color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}
-.at-pipeline-stage-body{display:grid;gap:9px;min-height:120px;align-content:start}
-.at-pipeline-connector{display:flex;align-items:center;justify-content:center;flex:0 0 22px;color:var(--dsw-alias-label-secondary);font-size:20px;user-select:none}
-.at-pipeline-blocked{padding:14px;border:1px solid var(--dsw-alias-state-warn-primary);border-radius:12px;background:var(--dsw-alias-bg-layer-1)}
-.at-pipeline-blocked-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
-.at-pipeline-blocked-head .at-panel-title{margin:0}
-.at-pipeline-blocked-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px}
+    .at-timeline{display:grid;gap:14px;min-width:0}
+    .at-timeline-summary{padding:14px 16px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1)}
+    .at-timeline-summary .at-panel-title{margin-bottom:10px}
+    .at-timeline-metrics{display:flex;flex-wrap:wrap;gap:7px 16px;color:var(--dsw-alias-label-secondary);font-size:12px}
+    .at-timeline-metric{min-width:0;font-variant-numeric:tabular-nums}
+    .at-timeline-metric strong{margin-left:5px;color:var(--dsw-alias-label-primary);font-weight:650}
+    .at-timeline-hint{margin:10px 0 0;color:var(--dsw-alias-label-secondary);font-size:12px}
+    .at-timeline-hint-warn{color:var(--dsw-alias-state-error-primary)}
+    .at-timeline-hint-ok{color:var(--dsw-alias-state-success-primary)}
+    .at-timeline-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;color:var(--dsw-alias-label-secondary);font-size:11px}
+    .at-timeline-legend-item{display:inline-flex;align-items:center;gap:5px;min-width:0}
+    .at-timeline-legend-dot{width:8px;height:8px;border-radius:50%;background:currentColor}
+    .at-timeline-order-hint{margin:0;color:var(--dsw-alias-label-secondary);font-size:11px}
+    .at-timeline-scroll{overflow-x:auto;padding:2px 2px 12px}
+    .at-timeline-list{display:grid;gap:10px;min-width:var(--at-timeline-min-width,520px);margin:0;padding:0;list-style:none}
+    .at-timeline-row{min-width:0}
+    .at-timeline-item{display:flex;width:100%;min-width:0;padding:0;border:0;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;text-align:left;cursor:pointer}
+    .at-timeline-graph{position:relative;flex:0 0 auto;align-self:stretch;min-height:132px}
+    .at-timeline-trunk{position:absolute;left:16px;top:0;bottom:0;width:2px;transform:translateX(-1px);background:var(--dsw-alias-border-l2)}
+    .at-timeline-trunk-first{top:50%}
+    .at-timeline-trunk-last{bottom:50%}
+    .at-timeline-trunk-only{display:none}
+    .at-timeline-lane{position:absolute;width:2px;transform:translateX(-1px);background:var(--dsw-alias-border-l2)}
+    .at-timeline-lane-source{top:50%;bottom:0;border-radius:8px 0 0 0}
+    .at-timeline-lane-target{top:0;bottom:50%;border-radius:0 0 0 8px}
+    .at-timeline-lane-middle{top:0;bottom:0}
+    .at-timeline-lane-blocked{background:var(--dsw-alias-state-error-primary)}
+    .at-timeline-branch{position:absolute;top:50%;height:2px;transform:translateY(-1px);background:var(--dsw-alias-border-l2)}
+    .at-timeline-branch-blocked{background:var(--dsw-alias-state-error-primary)}
+    .at-timeline-branch-dot{position:absolute;top:50%;width:6px;height:6px;transform:translate(-50%,-50%);border-radius:50%;background:var(--dsw-alias-brand-primary)}
+    .at-timeline-branch-dot-blocked{background:var(--dsw-alias-state-error-primary)}
+    .at-timeline-mobile-branch{display:none;position:absolute;left:28px;top:50%;width:9px;height:2px;transform:translateY(-1px);background:var(--dsw-alias-border-l2)}
+    .at-timeline-node{position:absolute;left:16px;top:50%;z-index:2;display:flex;align-items:center;justify-content:center;width:28px;height:28px;transform:translate(-50%,-50%);border:2px solid var(--dsw-alias-label-secondary);border-radius:50%;background:var(--dsw-alias-bg-layer-1);box-shadow:0 0 0 4px var(--dsw-alias-bg-layer-1);font-size:12px;font-weight:750;line-height:1}
+    .at-timeline-node-done,.at-timeline-legend-done{color:var(--dsw-alias-state-success-primary)}
+    .at-timeline-node-review,.at-timeline-legend-review{color:var(--dsw-alias-state-warn-primary)}
+    .at-timeline-node-blocked,.at-timeline-legend-blocked{color:var(--dsw-alias-state-error-primary)}
+    .at-timeline-node-in_progress,.at-timeline-legend-in_progress{color:var(--dsw-alias-brand-primary)}
+    .at-timeline-node-ready,.at-timeline-legend-ready{color:var(--dsw-alias-state-idle-primary)}
+    .at-timeline-node-backlog,.at-timeline-legend-backlog,.at-timeline-node-other,.at-timeline-legend-other{color:var(--dsw-alias-label-secondary)}
+    .at-timeline-node-done{border-color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 14%,var(--dsw-alias-bg-layer-1))}
+    .at-timeline-node-review{border-color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 14%,var(--dsw-alias-bg-layer-1))}
+    .at-timeline-node-blocked{border-color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 14%,var(--dsw-alias-bg-layer-1))}
+    .at-timeline-node-in_progress{border-color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,var(--dsw-alias-bg-layer-1))}
+    .at-timeline-node-ready{border-color:var(--dsw-alias-state-idle-primary);background:color-mix(in srgb,var(--dsw-alias-state-idle-primary) 14%,var(--dsw-alias-bg-layer-1))}
+    .at-timeline-card{display:flex;flex:1;flex-direction:column;min-width:0;margin-left:10px;padding:14px 16px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1);transition:border-color .15s ease}
+    .at-timeline-item:hover .at-timeline-card,.at-timeline-item:focus-visible .at-timeline-card{border-color:var(--dsw-alias-brand-primary)}
+    .at-timeline-card-blocked{border-color:var(--dsw-alias-state-error-primary)}
+    .at-timeline-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;min-width:0}
+    .at-timeline-copy{flex:1;min-width:0}
+    .at-timeline-title-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 10px;min-width:0}
+    .at-timeline-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-width:0;max-width:100%;margin:0;font-size:14px;font-weight:650;line-height:1.4;overflow-wrap:anywhere}
+    .at-timeline-id{flex:0 0 auto;max-width:100%;color:var(--dsw-alias-label-secondary);font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px;overflow-wrap:anywhere}
+    .at-timeline-badges{display:flex;flex:0 0 auto;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:100%}
+    .at-timeline-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px 14px;margin-top:12px;color:var(--dsw-alias-label-secondary);font-size:11px}
+    .at-timeline-meta-item{display:flex;flex-direction:column;gap:2px;min-width:0}
+    .at-timeline-meta-value{min-width:0;color:var(--dsw-alias-label-primary);font-weight:550;overflow-wrap:anywhere}
+    .at-timeline-card-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:auto;padding-top:12px}
+    .at-timeline-acceptance{display:flex;align-items:center;gap:8px;min-width:0;color:var(--dsw-alias-label-secondary);font-size:11px}
+    .at-timeline-progress{width:112px;max-width:32vw;height:5px;overflow:hidden;border-radius:999px;background:var(--dsw-alias-bg-layer-2)}
+    .at-timeline-progress-bar{height:100%;border-radius:inherit;background:var(--dsw-alias-brand-primary)}
+    .at-timeline-open{flex:0 0 auto;color:var(--dsw-alias-brand-primary);font-size:11px;font-weight:600}
+    @media(max-width:680px){.at-timeline-list{min-width:0}.at-timeline-graph{width:42px!important;min-height:158px}.at-timeline-trunk{left:14px}.at-timeline-node{left:14px;width:24px;height:24px;font-size:11px}.at-timeline-lane,.at-timeline-branch,.at-timeline-branch-dot{display:none}.at-timeline-mobile-branch{display:block}.at-timeline-card{margin-left:4px;padding:12px}.at-timeline-card-head{flex-direction:column;gap:8px}.at-timeline-badges{justify-content:flex-start}.at-timeline-meta{grid-template-columns:repeat(2,minmax(0,1fr))}.at-timeline-card-foot{align-items:flex-start;flex-direction:column;gap:8px}.at-timeline-open{display:none}}
+    @media(max-width:420px){.at-timeline-meta{grid-template-columns:minmax(0,1fr)}.at-timeline-progress{max-width:42vw}}
 .at-route-panel-error{border-color:var(--dsw-alias-state-error-primary)}
 .at-route-status{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
 .at-route-error{margin:0 0 12px;color:var(--dsw-alias-state-error-primary);font-size:12px}
@@ -2804,6 +2865,11 @@ window.__ModuleLoader__.load({
       return '';
     }
 
+    function timelineStatusTone(status) {
+      if (status === 'ready') return 'brand';
+      return statusTone(status);
+    }
+
     function priorityTone(priority) {
       if (priority === 'urgent') return 'error';
       if (priority === 'high') return 'warn';
@@ -2841,6 +2907,83 @@ window.__ModuleLoader__.load({
         if (task.status === 'blocked') result.blocked += 1;
       });
       return result;
+    }
+
+    function timelineTaskId(task) {
+      const id = task && task.id !== undefined && task.id !== null ? String(task.id) : '';
+      return id.length > 10 ? id.slice(0, 8) : id;
+    }
+
+    function timelineDependencies(task) {
+      const values = task && Array.isArray(task.dependsOn) ? task.dependsOn : [];
+      return [...new Set(values.map(value => String(value || '').trim()).filter(Boolean))];
+    }
+
+    function compareTimelineTasks(left, right) {
+      const leftCreated = updatedTimestamp(left.createdAt) || updatedTimestamp(left.updatedAt);
+      const rightCreated = updatedTimestamp(right.createdAt) || updatedTimestamp(right.updatedAt);
+      return leftCreated - rightCreated
+        || updatedTimestamp(left.updatedAt) - updatedTimestamp(right.updatedAt)
+        || (String(left.id) < String(right.id) ? -1 : String(left.id) > String(right.id) ? 1 : 0);
+    }
+
+    function buildTaskTimeline(tasks) {
+      const sourceTasks = Array.isArray(tasks) ? tasks.filter(task => task && task.id !== undefined && task.id !== null) : [];
+      const byId = new Map();
+      sourceTasks.forEach(task => {
+        const id = String(task.id);
+        if (!byId.has(id)) byId.set(id, task);
+      });
+      const dependencies = new Map([...byId].map(([id, task]) => [
+        id,
+        timelineDependencies(task).filter(dependency => dependency !== id && byId.has(dependency)),
+      ]));
+      const remaining = new Set(byId.keys());
+      const ordered = [];
+      while (remaining.size > 0) {
+        const ready = [...remaining].filter(id => dependencies.get(id).every(dependency => !remaining.has(dependency)));
+        const candidates = ready.length > 0 ? ready : [...remaining];
+        candidates.sort((leftId, rightId) => compareTimelineTasks(byId.get(leftId), byId.get(rightId)));
+        const nextId = candidates[0];
+        ordered.push(byId.get(nextId));
+        remaining.delete(nextId);
+      }
+      const rowById = new Map(ordered.map((task, index) => [String(task.id), index]));
+      const edges = [];
+      ordered.forEach((task, to) => {
+        timelineDependencies(task).forEach(dependency => {
+          const from = rowById.get(dependency);
+          if (from === undefined || from === to) return;
+          const blocked = task.status === 'blocked' || byId.get(dependency).status === 'blocked';
+          edges.push({
+            id: `${dependency}->${task.id}`,
+            from,
+            to,
+            lane: 0,
+            blocked,
+          });
+        });
+      });
+      edges.sort((left, right) => left.from - right.from || left.to - right.to || (left.id < right.id ? -1 : 1));
+      const laneEnds = [];
+      edges.forEach(edge => {
+        let lane = laneEnds.findIndex(end => end < edge.from);
+        if (lane < 0) lane = laneEnds.length;
+        edge.lane = lane;
+        laneEnds[lane] = edge.to;
+      });
+      const laneCount = laneEnds.length;
+      const laneX = lane => 34 + lane * 14;
+      const gutterWidth = Math.max(52, 34 + laneCount * 14 + 10);
+      const items = ordered.map((task, row) => ({
+        task,
+        row,
+        dependencies: timelineDependencies(task),
+        activeEdges: edges.filter(edge => edge.from <= row && row <= edge.to),
+        sourceEdges: edges.filter(edge => edge.from === row),
+        targetEdges: edges.filter(edge => edge.to === row),
+      }));
+      return { items, edges, laneCount, laneX, gutterWidth };
     }
 
     function isProjectDetailTab(tabId) {
@@ -6684,74 +6827,164 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function TaskPipeline({ project, tasks, t, locale, onOpenTask, onStartLead, onOpenLead, busy }) {
-      const blockedTitleId = React.useId();
+    function TimelineGraph({ item, timeline, first, last }) {
+      const { task, row, activeEdges, sourceEdges, targetEdges, dependencies } = item;
+      const status = TASK_STATUSES.includes(task.status) ? task.status : 'other';
+      const glyphs = {
+        done: '✓', review: '◉', blocked: '!', in_progress: '▶', ready: '○', backlog: '·', other: '•',
+      };
+      const trunkClasses = [
+        'at-timeline-trunk',
+        first ? 'at-timeline-trunk-first' : '',
+        last ? 'at-timeline-trunk-last' : '',
+        first && last ? 'at-timeline-trunk-only' : '',
+      ].filter(Boolean).join(' ');
+      return h('span', {
+        className: 'at-timeline-graph',
+        style: { width: `${timeline.gutterWidth}px` },
+        'aria-hidden': true,
+        'data-edge-count': activeEdges.length,
+      },
+        h('span', { className: trunkClasses }),
+        activeEdges.map(edge => h('span', {
+          key: `lane-${edge.id}`,
+          className: `at-timeline-lane at-timeline-lane-${row === edge.from ? 'source' : row === edge.to ? 'target' : 'middle'}${edge.blocked ? ' at-timeline-lane-blocked' : ''}`,
+          style: { left: `${timeline.laneX(edge.lane)}px` },
+          'data-dependency-edge': edge.id,
+        })),
+        sourceEdges.map(edge => h('span', {
+          key: `source-${edge.id}`,
+          className: `at-timeline-branch${edge.blocked ? ' at-timeline-branch-blocked' : ''}`,
+          style: { left: '30px', width: `${Math.max(2, timeline.laneX(edge.lane) - 30)}px` },
+        })),
+        targetEdges.map(edge => h('span', {
+          key: `target-${edge.id}`,
+          className: `at-timeline-branch${edge.blocked ? ' at-timeline-branch-blocked' : ''}`,
+          style: { left: '30px', width: `${Math.max(2, timeline.laneX(edge.lane) - 30)}px` },
+        })),
+        sourceEdges.map(edge => h('span', {
+          key: `dot-${edge.id}`,
+          className: `at-timeline-branch-dot${edge.blocked ? ' at-timeline-branch-dot-blocked' : ''}`,
+          style: { left: `${timeline.laneX(edge.lane)}px` },
+        })),
+        dependencies.length > 0 ? h('span', { className: 'at-timeline-mobile-branch' }) : null,
+        h('span', { className: `at-timeline-node at-timeline-node-${status}` }, glyphs[status]),
+      );
+    }
+
+    function TimelineTaskNode({ item, timeline, first, last, t, locale, onOpenTask }) {
+      const { task, row, dependencies } = item;
+      const criteria = Array.isArray(task.acceptance) ? task.acceptance : [];
+      const done = criteria.filter(item => item && item.done).length;
+      const acceptancePercent = criteria.length ? Math.round((done / criteria.length) * 100) : 0;
+      const assignee = task.ownerName || task.assigneeName || task.assigneeMemberName
+        || (typeof task.assignee === 'string' ? task.assignee : translate(t, 'unassigned'));
+      const blocked = task.status === 'blocked';
+      const metaItem = (key, label, value) => h('span', { className: 'at-timeline-meta-item', key },
+        h('span', null, label),
+        h('span', { className: 'at-timeline-meta-value' }, value));
+      return h('li', { className: 'at-timeline-row', key: `${task.projectId}:${task.id}` },
+        h('button', {
+          type: 'button',
+          className: 'at-timeline-item',
+          onClick: () => onOpenTask(task.projectId, task.id),
+          'aria-label': translate(t, 'timelineOpenTask', { title: task.title || task.id }),
+          'data-task-id': String(task.id),
+          'data-short-task-id': timelineTaskId(task),
+          'data-status': task.status,
+          'data-order': row,
+          'data-lane-count': timeline.laneCount,
+          'data-dependencies': dependencies.join(','),
+        },
+          h(TimelineGraph, { item, timeline, first, last }),
+          h('span', { className: `at-timeline-card${blocked ? ' at-timeline-card-blocked' : ''}` },
+            h('span', { className: 'at-timeline-card-head' },
+              h('span', { className: 'at-timeline-copy' },
+                h('span', { className: 'at-timeline-title-row' },
+                  h('span', { className: 'at-timeline-title' }, task.title || '—'),
+                  h('span', { className: 'at-timeline-id', title: String(task.id) }, `#${timelineTaskId(task)}`),
+                ),
+              ),
+              h('span', { className: 'at-timeline-badges' },
+                h(Badge, { tone: timelineStatusTone(task.status) }, statusLabel(t, task.status)),
+                blocked ? h(Badge, { tone: 'error' }, `⛔ ${translate(t, 'timelineBlockedMarker')}`) : null,
+              ),
+            ),
+            h('span', { className: 'at-timeline-meta' },
+              metaItem('assignee', translate(t, 'assignee'), assignee),
+              metaItem('created', translate(t, 'created'), formatTime(task.createdAt, locale, t)),
+              metaItem('updated', translate(t, 'updated'), formatTime(task.updatedAt, locale, t)),
+              metaItem('acceptance', translate(t, 'doneOf'), criteria.length ? `${done} / ${criteria.length}` : translate(t, 'acceptanceNotSet')),
+              metaItem('dependencies', translate(t, 'dependencies'), dependencies.length),
+            ),
+            h('span', { className: 'at-timeline-card-foot' },
+              h('span', { className: 'at-timeline-acceptance' },
+                h('span', { className: 'at-timeline-progress', 'aria-hidden': true },
+                  h('span', { className: 'at-timeline-progress-bar', style: { width: `${acceptancePercent}%` } }),
+                ),
+                h('span', null, criteria.length
+                  ? translate(t, 'timelineAcceptanceProgress', { done, total: criteria.length })
+                  : translate(t, 'acceptanceNotSet')),
+              ),
+              h('span', { className: 'at-timeline-open' }, `${translate(t, 'taskDetails')} →`),
+            ),
+          ),
+        ),
+      );
+    }
+
+    function TaskTimeline({ project, tasks, t, locale, onOpenTask, onStartLead, onOpenLead, busy }) {
       const counts = taskStats(tasks);
-      const stageCounts = Object.fromEntries(TASK_PIPELINE_STAGES.map(status => [
+      const timeline = buildTaskTimeline(tasks);
+      const statusCounts = Object.fromEntries(TASK_STATUSES.map(status => [
         status,
         tasks.filter(task => task.status === status).length,
       ]));
-      const blockedTasks = tasks.filter(task => task.status === 'blocked');
-      const bottleneck = TASK_PIPELINE_STAGES
+      const bottleneck = TASK_STATUSES
         .filter(status => status !== 'done')
-        .map(status => ({ status, count: stageCounts[status] }))
+        .map(status => ({ status, count: statusCounts[status] }))
         .reduce((current, item) => item.count > current.count ? item : current, { status: 'backlog', count: 0 });
-      const summaryItems = [
-        ['statsTotal', counts.total],
-        ['status_backlog', stageCounts.backlog],
-        ['status_ready', stageCounts.ready],
-        ['status_in_progress', stageCounts.in_progress],
-        ['status_review', stageCounts.review],
-        ['status_blocked', stageCounts.blocked],
-        ['status_done', stageCounts.done],
-      ];
+      const summaryItems = [['statsTotal', counts.total], ...TASK_STATUSES.map(status => [`status_${status}`, statusCounts[status]])];
       const hint = counts.blocked > 0
-        ? translate(t, 'pipelineBottleneckBlocked', { count: counts.blocked })
+        ? translate(t, 'timelineBottleneckBlocked', { count: counts.blocked })
         : bottleneck.count > 0
-          ? translate(t, 'pipelineBottleneckStage', { stage: statusLabel(t, bottleneck.status), count: bottleneck.count })
-          : translate(t, 'pipelineHealthy');
-      return h('section', { className: 'at-pipeline', 'aria-label': translate(t, 'projectTabPipeline') },
-        h('div', { className: 'at-pipeline-summary' },
-          h('h3', { className: 'at-panel-title' }, translate(t, 'pipelineSummary')),
-          h('div', { className: 'at-pipeline-metrics' }, summaryItems.map(([key, value]) =>
-            h('span', { className: 'at-pipeline-metric', key }, translate(t, key), h('strong', null, value)))),
+          ? translate(t, 'timelineBottleneckStage', { stage: statusLabel(t, bottleneck.status), count: bottleneck.count })
+          : translate(t, 'timelineHealthy');
+      return h('section', { className: 'at-timeline', 'aria-label': translate(t, 'timelineAriaLabel') },
+        h('div', { className: 'at-timeline-summary' },
+          h('h3', { className: 'at-panel-title' }, translate(t, 'timelineSummary')),
+          h('div', { className: 'at-timeline-metrics' }, summaryItems.map(([key, value]) =>
+            h('span', { className: 'at-timeline-metric', key }, translate(t, key), h('strong', null, value)))),
           h('p', {
-            className: `at-pipeline-hint${counts.blocked > 0 ? ' at-pipeline-hint-warn' : ' at-pipeline-hint-ok'}`,
+            className: `at-timeline-hint${counts.blocked > 0 ? ' at-timeline-hint-warn' : ' at-timeline-hint-ok'}`,
             role: 'status',
           }, hint),
+          h('div', { className: 'at-timeline-legend', 'aria-label': translate(t, 'timelineLegend') },
+            TASK_STATUSES.map(status => h('span', { className: 'at-timeline-legend-item', key: status },
+              h('span', { className: `at-timeline-legend-dot at-timeline-legend-${status}`, 'aria-hidden': true }),
+              statusLabel(t, status),
+            ))),
         ),
-        tasks.length === 0 ? h(EmptyTasksGuide, { project, t, busy, onStartLead, onOpenLead })
-          : h(React.Fragment, null,
-            h('div', { className: 'at-pipeline-scroll', tabIndex: 0, role: 'region', 'aria-label': translate(t, 'pipelineStagesLabel') },
-              h('div', { className: 'at-pipeline-flow' }, TASK_PIPELINE_STAGES.map((status, index) =>
-                h(React.Fragment, { key: status },
-                  index > 0 ? h('span', { className: 'at-pipeline-connector', 'aria-hidden': true }, '→') : null,
-                  h('section', { className: 'at-pipeline-stage', 'aria-label': `${statusLabel(t, status)}: ${stageCounts[status]}` },
-                    h('div', { className: 'at-pipeline-stage-head' },
-                      h('h4', { className: 'at-pipeline-stage-title' }, statusLabel(t, status)),
-                      h('span', { className: 'at-pipeline-stage-count' }, stageCounts[status]),
-                    ),
-                    h('div', { className: 'at-pipeline-stage-body' },
-                      stageCounts[status] > 0
-                        ? tasks.filter(task => task.status === status).map(task => h(TaskCard, {
-                          key: `${task.projectId}:${task.id}`, task, t, locale, onOpen: onOpenTask,
-                        }))
-                        : h('p', { className: 'at-column-empty' }, translate(t, 'noTasks')),
-                    ),
-                  ),
-                ))),
-            h('section', { className: 'at-pipeline-blocked', 'aria-labelledby': blockedTitleId },
-              h('div', { className: 'at-pipeline-blocked-head' },
-                h('h3', { className: 'at-panel-title', id: blockedTitleId }, translate(t, 'blockedTasks')),
-                h('span', { className: 'at-pipeline-stage-count' }, blockedTasks.length),
-              ),
-              blockedTasks.length > 0
-                ? h('div', { className: 'at-pipeline-blocked-grid' }, blockedTasks.map(task => h(TaskCard, {
-                  key: `${task.projectId}:${task.id}`, task, t, locale, onOpen: onOpenTask,
-                })))
-                : h('p', { className: 'at-column-empty' }, translate(t, 'noTasks')),
-            ),
-          )),
+        h('p', { className: 'at-timeline-order-hint' }, translate(t, 'timelineOrderHint')),
+        timeline.items.length === 0 ? h(EmptyTasksGuide, { project, t, busy, onStartLead, onOpenLead })
+          : h('div', {
+            className: 'at-timeline-scroll', tabIndex: 0, role: 'region',
+            'aria-label': translate(t, 'timelineAriaLabel'), 'data-lane-count': timeline.laneCount,
+          },
+            h('ol', {
+              className: 'at-timeline-list',
+              style: { '--at-timeline-min-width': `${Math.max(520, timeline.gutterWidth + 420)}px` },
+            }, timeline.items.map((item, index) => h(TimelineTaskNode, {
+              key: `${item.task.projectId}:${item.task.id}`,
+              item,
+              timeline,
+              first: index === 0,
+              last: index === timeline.items.length - 1,
+              t,
+              locale,
+              onOpenTask,
+            }))),
+          ),
       );
     }
 
@@ -6992,7 +7225,7 @@ window.__ModuleLoader__.load({
               ),
             ),
           )
-          : tab.id === 'pipeline' ? h(TaskPipeline, { project, tasks, t, locale, onOpenTask, onStartLead, onOpenLead, busy })
+          : tab.id === 'pipeline' ? h(TaskTimeline, { project, tasks, t, locale, onOpenTask, onStartLead, onOpenLead, busy })
             : tab.id === 'board' ? h(Kanban, { project, tasks, t, locale, onOpenTask, onStartLead, onOpenLead, busy })
               : h(ProjectMembers, { project, data, t, busy, onAddMember, onApplyTeam }),
         ))),
