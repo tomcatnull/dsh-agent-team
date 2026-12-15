@@ -180,6 +180,9 @@ window.__ModuleLoader__.load({
       noLead: '尚未启动负责人',
       leadLive: '负责人运行中',
       leadOffline: '负责人未运行',
+      nativeStateUnavailable: '负责人会话不可用，任务数据暂时无法读取。请重新启动负责人。',
+      restartLead: '重新启动负责人',
+      restartLeadConfirmMessage: '项目/成员/验收元数据会保留；原生Team任务仅在旧会话日志可恢复时保留，旧日志删除可能丢失任务。',
       projectGoal: '项目目标',
       projectDirectory: '项目目录',
       projectStatus: '项目状态',
@@ -781,6 +784,9 @@ window.__ModuleLoader__.load({
       noLead: 'The lead has not been started',
       leadLive: 'Lead is running',
       leadOffline: 'Lead is not running',
+      nativeStateUnavailable: 'The lead session is unavailable, so task data cannot be read temporarily. Please restart the lead.',
+      restartLead: 'Restart lead',
+      restartLeadConfirmMessage: 'Project, member, and acceptance metadata will be preserved. Native Team tasks are preserved only when recoverable from the old session logs; deleting those logs may lose tasks.',
       projectGoal: 'Goal',
       projectDirectory: 'Directory',
       projectStatus: 'Project status',
@@ -1367,6 +1373,12 @@ window.__ModuleLoader__.load({
 .at-notice-error{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary)}
 .at-notice-success{border-color:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-state-success-primary)}
 .at-notice p{margin:0}
+.at-native-state-warning{flex-wrap:wrap;margin:0 0 18px;border-color:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-state-warn-primary);font-size:12px}
+.at-native-state-warning-copy{flex:1 1 180px;min-width:0}
+.at-native-state-warning .at-button{flex:0 0 auto;max-width:100%;white-space:normal}
+.at-project-card>.at-native-state-warning{margin:12px 0 0}
+.at-drawer-project>.at-native-state-warning{margin:0 12px 12px}
+.at-drawer-comfortable .at-drawer-project>.at-native-state-warning{margin:0 15px 15px}
 .at-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:26px}
 .at-stat{min-width:0;padding:14px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1)}
 .at-stat-label{margin:0 0 6px;color:var(--dsw-alias-label-secondary);font-size:12px}
@@ -1892,6 +1904,7 @@ window.__ModuleLoader__.load({
 @media(max-width:680px){.at-members-head .at-detail-actions{width:100%;justify-content:flex-start}}
 @media(max-width:420px){.at-member-heading{flex-direction:column}.at-member-actions .at-button{width:100%}}
 @media(max-width:680px){.at-dialog.at-team-preview{width:100vw;max-width:none;height:100dvh;max-height:100dvh;border:0;border-radius:0}.at-team-preview-backdrop{padding:0;align-items:stretch;justify-content:stretch}.at-team-card-members,.at-team-preview-details{grid-template-columns:minmax(0,1fr)}.at-team-preview-summary-row{grid-template-columns:minmax(0,1fr);gap:3px}.at-team-preview-member-head{align-items:flex-start;flex-direction:column}.at-team-preview-member-badges{justify-content:flex-start}.at-team-preview-footer .at-form-actions{width:100%}.at-team-preview-footer .at-button{flex:1 1 auto}}
+@media(max-width:420px){.at-native-state-warning{align-items:stretch;flex-direction:column}.at-native-state-warning .at-button{width:100%}}
 @keyframes at-sheet-in{from{transform:translateY(16px);opacity:0}to{transform:translateY(0);opacity:1}}
 @media(max-width:680px){.at-detail-header{flex-direction:column}.at-detail-header .at-detail-actions{justify-content:flex-start}.at-project-summary{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:680px){.at-task-session{align-items:flex-start;flex-direction:column}.at-task-session .at-button{width:100%}}
@@ -2772,6 +2785,16 @@ window.__ModuleLoader__.load({
         }
       };
 
+      const startLead = async projectId => {
+        const actionT = requestTranslate();
+        const id = projectId && typeof projectId === 'object' ? projectId.id : projectId;
+        if (id === undefined || id === null || id === '') throw new Error(translate(actionT, 'error_invalid_argument'));
+        const result = await postAction('startLead', { projectId: id }, actionT);
+        const refreshed = await refresh(true);
+        if (!refreshed) throw new Error(translate(actionT, 'actionSubmittedRefreshFailed'));
+        return result;
+      };
+
       const openMemberSession = async member => {
         const actionT = requestTranslate();
         const sessionId = memberSessionId(member);
@@ -2890,6 +2913,7 @@ window.__ModuleLoader__.load({
         openCreateProject,
         openSettings,
         openLeadSession,
+        startLead,
         openMemberSession,
         openTaskSession,
         takeIntent,
@@ -3418,6 +3442,63 @@ window.__ModuleLoader__.load({
       }, h('p', null, notice.message), h('button', {
         type: 'button', className: 'at-icon-button', onClick: onDismiss, 'aria-label': dismissLabel,
       }, '×'));
+    }
+
+    function NativeStateWarning({ project, t, busy, onStartLead }) {
+      const [confirming, setConfirming] = React.useState(false);
+      const [restarting, setRestarting] = React.useState(false);
+      const nativeError = project && project.nativeStateError && typeof project.nativeStateError === 'object'
+        ? project.nativeStateError
+        : null;
+      const hasNativeError = Boolean(nativeError);
+      React.useEffect(() => {
+        if (!hasNativeError) setConfirming(false);
+      }, [hasNativeError]);
+      if (!nativeError) return null;
+      const startLeadBusyKey = `startLead:${project.id}`;
+      const restartBusy = restarting || busy === startLeadBusyKey;
+      const requestRestart = () => {
+        if (restartBusy || confirming || Boolean(busy) && busy !== startLeadBusyKey) return;
+        setConfirming(true);
+      };
+      const cancelRestart = () => {
+        if (!restartBusy) setConfirming(false);
+      };
+      const confirmRestart = async () => {
+        if (restartBusy) return;
+        setRestarting(true);
+        try {
+          await onStartLead(project);
+          setConfirming(false);
+        } finally {
+          setRestarting(false);
+        }
+      };
+      return h(React.Fragment, null,
+        h('div', {
+          className: 'at-notice at-native-state-warning',
+          role: 'alert',
+          'data-native-state-error': typeof nativeError.code === 'string' ? nativeError.code : undefined,
+        },
+          h('p', { className: 'at-native-state-warning-copy' }, translate(t, 'nativeStateUnavailable')),
+          project.nativeStateRecoverable === true && typeof onStartLead === 'function' ? h(Button, {
+            small: true,
+            icon: 'play',
+            onClick: requestRestart,
+            busy: restartBusy,
+            disabled: confirming || Boolean(busy) && busy !== startLeadBusyKey,
+          }, restartBusy ? translate(t, 'starting') : translate(t, 'restartLead')) : null,
+        ),
+        confirming ? h(ConfirmDialog, {
+          title: translate(t, 'restartLead'),
+          message: translate(t, 'restartLeadConfirmMessage'),
+          confirmLabel: translate(t, 'restartLead'),
+          cancelLabel: translate(t, 'cancel'),
+          busy: restartBusy,
+          onClose: cancelRestart,
+          onConfirm: confirmRestart,
+        }) : null,
+      );
     }
 
     function Field({ id, label, hint, error, optional, full, children }) {
@@ -5405,10 +5486,12 @@ window.__ModuleLoader__.load({
       ));
     }
 
-    function DrawerProjectCard({ row, expanded, onToggle, settings, t, locale, onOpenProject, onOpenLead }) {
+    function DrawerProjectCard({ row, expanded, onToggle, settings, t, locale, onOpenProject, onOpenLead, onStartLead }) {
       const { project, counts } = row;
       const [leadBusy, setLeadBusy] = React.useState(false);
       const [leadError, setLeadError] = React.useState('');
+      const [restartBusy, setRestartBusy] = React.useState(false);
+      const [restartError, setRestartError] = React.useState('');
       const detailId = `at-team-project-${String(project.id).replace(/[^a-zA-Z0-9_-]/g, '-')}`;
       const toggleId = `${detailId}-toggle`;
       const members = Array.isArray(project.members) ? project.members : [];
@@ -5424,6 +5507,18 @@ window.__ModuleLoader__.load({
           setLeadError(localizeError(error, t));
         } finally {
           setLeadBusy(false);
+        }
+      };
+      const restartLead = async () => {
+        if (restartBusy) return;
+        setRestartBusy(true);
+        setRestartError('');
+        try {
+          await onStartLead(project);
+        } catch (error) {
+          setRestartError(localizeError(error, t));
+        } finally {
+          setRestartBusy(false);
         }
       };
       return h('article', { className: 'at-drawer-project' },
@@ -5450,6 +5545,8 @@ window.__ModuleLoader__.load({
             ) : null,
           ),
         ),
+        h(NativeStateWarning, { project, t, busy: restartBusy, onStartLead: restartLead }),
+        restartError ? h('p', { className: 'at-field-error', role: 'alert', style: { margin: '0 12px 12px' } }, restartError) : null,
         expanded ? h('div', { id: detailId, className: 'at-drawer-project-detail', role: 'region', 'aria-labelledby': toggleId },
           h('p', { className: 'at-drawer-project-goal' }, project.goal || '—'),
           h('div', { className: 'at-drawer-lead' },
@@ -5612,6 +5709,10 @@ window.__ModuleLoader__.load({
           onOpenLead: async project => {
             await controller.openLeadSession(project);
             setNotice({ tone: 'success', message: translate(t, 'sessionOpened') });
+          },
+          onStartLead: async project => {
+            await controller.startLead(project.id);
+            setNotice({ tone: 'success', message: translate(t, 'leadStarted') });
           },
         })));
       }
@@ -6842,7 +6943,7 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function Overview({ data, t, locale, onCreateProject, onImportProjects, onOpenProject, busy }) {
+    function Overview({ data, t, locale, onCreateProject, onImportProjects, onOpenProject, onStartLead, busy }) {
       const stats = data.overview || {};
       const projects = data.projects;
       const cards = [
@@ -6874,6 +6975,7 @@ window.__ModuleLoader__.load({
               }, project.name)),
               h(Badge, { tone: project.status === 'completed' ? 'success' : project.status === 'paused' ? 'warn' : '' }, projectStatusLabel(t, project.status)),
             ),
+            h(NativeStateWarning, { project, t, busy, onStartLead }),
             h('p', { className: 'at-project-goal' }, project.goal || '—'),
             h(Progress, { value: percent, label: translate(t, 'progress') }),
             h('div', { className: 'at-project-meta' },
@@ -7350,6 +7452,7 @@ window.__ModuleLoader__.load({
             }, busy === `openDshProject:${project.id}` ? translate(t, 'importOpeningDshProject') : translate(t, 'importOpenDshProject')) : null,
           ),
         ),
+        h(NativeStateWarning, { project, t, busy, onStartLead }),
         h(ManualIntervention, { t, hintKey: 'manualProjectHint', kind: 'project' },
           h('div', { className: 'at-manual-actions' },
             h(Button, { icon: 'plus', onClick: onCreateTask, disabled: Boolean(busy) }, translate(t, 'newTask')),
@@ -7839,6 +7942,12 @@ window.__ModuleLoader__.load({
       }, [ensureLocale, locale, refresh, t]);
 
       const openProject = projectId => setView({ kind: 'project', projectId });
+      const startLead = project => runAction(
+        'startLead',
+        { projectId: project.id },
+        'leadStarted',
+        `startLead:${project.id}`,
+      ).catch(() => {});
       const openTask = (projectId, taskId) => {
         const task = data.tasks.find(item => item.projectId === projectId && item.id === taskId);
         if (!task) {
@@ -7999,6 +8108,7 @@ window.__ModuleLoader__.load({
           onCreateProject: () => setDialog({ kind: 'project' }),
           onImportProjects: () => setDialog({ kind: 'import' }),
           onOpenProject: openProject,
+          onStartLead: startLead,
         });
       } else if (!currentProject || (view.kind === 'task' && !currentTask)) {
         content = h('div', { className: 'at-empty' },
@@ -8010,7 +8120,7 @@ window.__ModuleLoader__.load({
         content = h(ProjectDetail, {
           key: currentProject.id, project: currentProject, data, t, locale: localeTag, busy,
           onBack: () => setView({ kind: 'overview' }),
-          onStartLead: () => runAction('startLead', { projectId: currentProject.id }, 'leadStarted', `startLead:${currentProject.id}`).catch(() => {}),
+          onStartLead: () => startLead(currentProject),
           onOpenLead: () => openLeadSession(currentProject),
           onOpenMemberSession: openMemberSession,
           onOpenDshProject: () => openDshProject(currentProject),
