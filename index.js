@@ -23,6 +23,9 @@ export async function apply(ctx, config = {}) {
   const store = await MetadataStore.open(ctx, normalizedConfig.storageBackend)
   const host = new TeamHost(ctx, store, normalizedConfig)
   ctx.effect(() => () => host.dispose(), 'dsh-agent-team.lifecycle')
+  void host.renameExistingLeadSessions().catch(error => {
+    ctx.logger?.warn?.(`dsh-agent-team: failed to rename existing lead sessions: ${String(error)}`)
+  })
   void host.syncPresetTeams().catch(error => {
     ctx.logger?.warn?.(`dsh-agent-team: failed to synchronize preset teams: ${String(error)}`)
   })
