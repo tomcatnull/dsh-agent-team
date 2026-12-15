@@ -79,12 +79,12 @@ test('adds document ownership to lead and dispatch prompts', () => {
   const project = { id: 'project-1', name: 'Docs', goal: 'Document work', directory: process.cwd() }
   const member = { id: 'member-1', name: 'Writer', role: 'member', skills: [] }
   const task = { id: 'task-1', subject: 'Write docs', description: 'Document the change', writeScopes: [] }
-  const prompt = dispatchInstruction(project, task, member, [], null, null, 'docs/agents/member-member-1.md')
+  const prompt = dispatchInstruction(project, task, member, [], null, 'docs/agents/member-member-1.md')
   assert.match(prompt, /docs\/agents\/member-member-1\.md/)
   assert.match(prompt, /task summary, modified files, tests\/evidence, and any blockers or handoff/)
   assert.match(prompt, /Do not write or modify any other member's document/)
   assert.match(prompt, /The lead may write only docs\/agents\/lead\.md/)
-  assert.match(prompt, /evidence text that explicitly references/)
+  assert.match(prompt, /evidence.*explicitly references/)
   assert.match(leadSystemPrompt(project), /never create or rely on a generic executor/)
   assert.match(leadSystemPrompt(project), /You may write only docs\/agents\/lead\.md/)
   assert.match(leadSystemPrompt(project), /Testing members are responsible for executing validation, recording test evidence, and satisfying acceptance criteria/)

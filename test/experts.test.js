@@ -3,7 +3,7 @@ import test from 'node:test'
 import { EXPERT_DIVISIONS, mergeImportedExperts, normalizeExpertCatalog } from '../lib/experts.js'
 import { TeamHost } from '../lib/host.js'
 import { MetadataStore } from '../lib/store.js'
-import { FakeContext, installAgency } from './helpers/fake-runtime.js'
+import { completeMemberAgent, FakeContext, installAgency, settle } from './helpers/fake-runtime.js'
 
 const DIVISION_ZH = {
   academic: '学术',
@@ -166,7 +166,7 @@ test('records AGENCY_CATALOG_INVALID when Agency returns a malformed catalog', a
 })
 
 test('adds Chinese expert members idempotently and rejects new conflicting members', async t => {
-  const { ctx, host } = await setup(t)
+  const { ctx, store, host } = await setup(t)
   const catalog = makeCatalog(2)
   catalog.experts[1].conflict = true
   installAgency(ctx, { catalog })
@@ -212,7 +212,7 @@ test('adds Chinese expert members idempotently and rejects new conflicting membe
 })
 
 test('prepends the Chinese persona to dispatch and caches it per division and slug', async t => {
-  const { ctx, host } = await setup(t)
+  const { ctx, store, host } = await setup(t)
   const calls = installAgency(ctx, {
     catalog: makeCatalog(1),
     prompts: new Map([['expert-0', '你是中文工程专家，请给出可验证实现。']]),
@@ -226,15 +226,20 @@ test('prepends the Chinese persona to dispatch and caches it per division and sl
       title,
       assigneeMemberId: member.id,
     })
-    await host.dispatchTask({ projectId: project.id, taskId: created.task.id, expectedRevision: created.task.revision })
+    const dispatched = await host.dispatchTask({ projectId: project.id, taskId: created.task.id, expectedRevision: created.task.revision })
+    if (title === 'First expert task') {
+      completeMemberAgent(ctx.agents.get(dispatched.sessionId), JSON.stringify({ criteriaIds: [], evidence: 'First delivery' }))
+      await settle()
+      await store.idle()
+    }
   }
   assert.equal(calls.persona.length, 1)
   assert.deepEqual([...host.expertPrompts.keys()], ['agency:academic:expert-0'])
   assert.deepEqual(calls.persona[0], { slug: 'expert-0', division: 'academic', locale: 'zh' })
-  for (const activation of ctx.subagents.activations) {
-    const text = activation.spec.prompt[0].text
-    assert.match(text, /^中文专家人格：\n你是中文工程专家/)
-    assert.match(text, /不得继续召唤、创建或委派其他专家/)
+  for (const row of (await host.getProject(project.id)).members.filter(candidate => candidate.id === member.id)) {
+    const text = ctx.agents.get(row.sessionId).sections[0].text
+    assert.match(text, /你是中文工程专家/)
+    assert.match(text, /do not summon, create, or delegate/)
   }
 })
 
@@ -250,9 +255,9 @@ test('falls back to the Remote persona service when the Host persona service is 
   const { project } = await createStartedProject(host)
   const { member } = await addExpertMember(host, project)
   const created = await host.createTask({ projectId: project.id, title: 'Remote persona', assigneeMemberId: member.id })
-  await host.dispatchTask({ projectId: project.id, taskId: created.task.id, expectedRevision: created.task.revision })
+  const dispatched = await host.dispatchTask({ projectId: project.id, taskId: created.task.id, expectedRevision: created.task.revision })
   assert.equal(calls.remotePrompt.length, 1)
-  assert.match(ctx.subagents.activations[0].spec.prompt[0].text, /Remote 中文人格/)
+  assert.match(ctx.agents.get(dispatched.sessionId).sections[0].text, /Remote 中文人格/)
 })
 
 test('uses the expert description and logs the reason when both persona services fail', async t => {
@@ -266,7 +271,7 @@ test('uses the expert description and logs the reason when both persona services
   const created = await host.createTask({ projectId: project.id, title: 'Fallback persona', assigneeMemberId: member.id })
   const dispatched = await host.dispatchTask({ projectId: project.id, taskId: created.task.id, expectedRevision: created.task.revision })
   assert.equal(dispatched.task.status, 'in_progress')
-  assert.match(ctx.subagents.activations[0].spec.prompt[0].text, /领域说明0/)
+  assert.match(ctx.agents.get(dispatched.sessionId).sections[0].text, /领域说明0/)
   assert.ok(warnings.some(message => message.includes('persona unavailable') && message.includes('description fallback')))
 })
 
@@ -285,5 +290,5 @@ test('keeps historical expert members but rejects new dispatch after an Agency c
     host.dispatchTask({ projectId: project.id, taskId: created.task.id, expectedRevision: created.task.revision }),
     error => error.code === 'EXPERT_CONFLICT' && error.status === 409,
   )
-  assert.equal(ctx.subagents.activations.length, 0)
+  assert.equal(ctx.agentCalls.create.length, 0)
 })

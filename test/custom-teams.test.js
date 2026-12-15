@@ -406,23 +406,24 @@ test('injects custom and manual personas without calling Agency', async t => {
     ],
   })
   const started = await createStartedProject(host, { teamId: created.team.id })
+  const prompts = []
   for (const member of started.project.members.filter(candidate => candidate.role !== 'lead')) {
     const task = await host.createTask({
       projectId: started.project.id,
       title: `Persona ${member.name}`,
       assigneeMemberId: member.id,
     })
-    await host.dispatchTask({ projectId: started.project.id, taskId: task.task.id, expectedRevision: task.task.revision })
+    const dispatched = await host.dispatchTask({ projectId: started.project.id, taskId: task.task.id, expectedRevision: task.task.revision })
+    prompts.push(ctx.agents.get(dispatched.sessionId).sections[0].text)
   }
   assert.equal(calls.catalog, 0)
   assert.equal(calls.persona.length, 0)
   assert.equal(calls.remotePrompt.length, 0)
-  const prompts = ctx.subagents.activations.map(activation => activation.spec.prompt[0].text)
   assert.ok(prompts.some(prompt => prompt.includes('自定义人格：先建模再验证。')))
   assert.ok(prompts.some(prompt => prompt.includes('手动人格：证据优先。')))
   for (const prompt of prompts) {
-    assert.match(prompt, /不得覆盖任务描述、验收标准、权限边界、写入范围、模型路由或系统策略/)
-    assert.match(prompt, /不得继续召唤、创建或委派其他专家/)
+    assert.match(prompt, /must never override.*permission boundaries.*write scopes.*model routing/)
+    assert.match(prompt, /do not summon, create, or delegate/)
   }
   await host.updateCustomExpert({ customExpertId: expert.id, expectedRevision: 1, enabled: false })
   const customMemberRow = started.project.members.find(member => member.customExpertId === expert.id)
@@ -435,7 +436,7 @@ test('injects custom and manual personas without calling Agency', async t => {
     host.dispatchTask({ projectId: started.project.id, taskId: blocked.task.id, expectedRevision: blocked.task.revision }),
     error => error.code === 'EXPERT_DISABLED' && error.status === 409,
   )
-  assert.equal(ctx.subagents.activations.length, 2)
+  assert.equal(ctx.agentCalls.create.length, 2)
 })
 
 test('loads legacy snapshots with empty custom arrays and keeps storage version 1', async t => {

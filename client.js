@@ -164,6 +164,9 @@ window.__ModuleLoader__.load({
       backOverview: '返回总览',
       backProject: '返回项目',
       openLeadSession: '打开负责人会话',
+      openMemberSession: '打开成员会话',
+      openingMemberSession: '正在打开…',
+      memberSessionIndependent: '独立会话',
       startLead: '启动负责人',
       starting: '正在启动…',
       noLead: '尚未启动负责人',
@@ -318,6 +321,7 @@ window.__ModuleLoader__.load({
       taskApproved: '任务已通过验收。',
       taskReturned: '任务已退回。',
       sessionOpened: '已打开负责人会话。',
+      memberSessionOpened: '已打开成员会话。',
       emptyTitle: '还没有项目',
       emptyBody: '创建第一个项目，邀请成员并开始派发任务。',
       createFirstProject: '创建第一个项目',
@@ -447,6 +451,7 @@ window.__ModuleLoader__.load({
       error_invalid: '服务返回了无法识别的响应。',
       error_business: '操作失败：{message}',
       error_openSession: '无法打开负责人会话，请从侧栏重新选择该会话。',
+      error_openMemberSession: '无法打开成员会话，请从侧栏重新选择该会话。',
       error_required: '请填写所有必填项。',
       error_noProject: '找不到对应项目，请返回总览重试。',
       error_general: '操作未能完成，请稍后重试。',
@@ -739,6 +744,9 @@ window.__ModuleLoader__.load({
       backOverview: 'Back to overview',
       backProject: 'Back to project',
       openLeadSession: 'Open lead session',
+      openMemberSession: 'Open member session',
+      openingMemberSession: 'Opening…',
+      memberSessionIndependent: 'Independent session',
       startLead: 'Start lead',
       starting: 'Starting…',
       noLead: 'The lead has not been started',
@@ -893,6 +901,7 @@ window.__ModuleLoader__.load({
       taskApproved: 'Task approved.',
       taskReturned: 'Task returned.',
       sessionOpened: 'Lead session opened.',
+      memberSessionOpened: 'Member session opened.',
       emptyTitle: 'No projects yet',
       emptyBody: 'Create your first project, invite members, and start dispatching tasks.',
       createFirstProject: 'Create your first project',
@@ -1022,6 +1031,7 @@ window.__ModuleLoader__.load({
       error_invalid: 'The service returned an unrecognized response.',
       error_business: 'Action failed: {message}',
       error_openSession: 'Could not open the lead session. Select it again from the sidebar.',
+      error_openMemberSession: 'Could not open the member session. Select it again from the sidebar.',
       error_required: 'Please complete all required fields.',
       error_noProject: 'The project could not be found. Return to the overview and retry.',
       error_general: 'The action could not be completed. Please try again later.',
@@ -1447,11 +1457,13 @@ window.__ModuleLoader__.load({
 .at-member{display:flex;align-items:flex-start;gap:10px;min-width:0;padding:12px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-2)}
 .at-member-copy{min-width:0;flex:1}
 .at-avatar{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:30px;height:30px;border-radius:50%;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-brand-primary);font-size:12px;font-weight:700}
-.at-member-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
+.at-member-heading{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px;min-width:0}
 .at-member-heading .at-badge{flex-shrink:0}
 .at-member-name{font-weight:600;overflow-wrap:anywhere}
     .at-member-detail{margin-top:2px;color:var(--dsw-alias-label-secondary);font-size:12px;overflow-wrap:anywhere}
 .at-member-detail-badges{display:flex;flex-wrap:wrap;gap:5px;margin-top:2px}
+.at-member-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.at-member-actions .at-button{max-width:100%}
 .at-member-docpath{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 4px;min-width:0;margin-top:8px;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
 .at-docpath{min-width:0;max-width:100%;margin:0;padding:1px 5px;border-radius:5px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
 .at-member-task{margin-top:8px;color:var(--dsw-alias-label-secondary);font-size:12px;overflow-wrap:anywhere}
@@ -1804,6 +1816,7 @@ window.__ModuleLoader__.load({
 @media(prefers-reduced-motion:reduce){.at-progress-bar,.at-drawer,.at-drawer-project-chevron,.at-switch-track,.at-switch-thumb{transition:none}.at-drawer{animation:none}.at-spinner{animation:none}}
 @media(max-width:680px){.at-dialog-footer{bottom:-18px;padding-bottom:18px}.at-form-error{bottom:80px}}
 @media(max-width:680px){.at-members-head .at-detail-actions{width:100%;justify-content:flex-start}}
+@media(max-width:420px){.at-member-heading{flex-direction:column}.at-member-actions .at-button{width:100%}}
 @media(max-width:680px){.at-dialog.at-team-preview{width:100vw;max-width:none;height:100dvh;max-height:100dvh;border:0;border-radius:0}.at-team-preview-backdrop{padding:0;align-items:stretch;justify-content:stretch}.at-team-card-members,.at-team-preview-details{grid-template-columns:minmax(0,1fr)}.at-team-preview-summary-row{grid-template-columns:minmax(0,1fr);gap:3px}.at-team-preview-member-head{align-items:flex-start;flex-direction:column}.at-team-preview-member-badges{justify-content:flex-start}.at-team-preview-footer .at-form-actions{width:100%}.at-team-preview-footer .at-button{flex:1 1 auto}}
 @keyframes at-sheet-in{from{transform:translateY(16px);opacity:0}to{transform:translateY(0);opacity:1}}
 @media(max-width:680px){.at-detail-header{flex-direction:column}.at-detail-header .at-detail-actions{justify-content:flex-start}.at-project-summary{grid-template-columns:minmax(0,1fr)}}
@@ -2683,6 +2696,21 @@ window.__ModuleLoader__.load({
         }
       };
 
+      const openMemberSession = async member => {
+        const actionT = requestTranslate();
+        const sessionId = memberSessionId(member);
+        const workspace = resolveUiWorkspace(ctx);
+        if (!sessionId || !workspace || typeof workspace.openSession !== 'function') {
+          throw new Error(translate(actionT, 'error_openMemberSession'));
+        }
+        try {
+          const result = workspace.openSession(sessionId);
+          if (result && typeof result.then === 'function') await result;
+        } catch (error) {
+          throw new Error(translate(actionT, 'error_openMemberSession'));
+        }
+      };
+
       const onVisibilityChange = () => {
         if (document.visibilityState === 'hidden') {
           syncTimer();
@@ -2771,6 +2799,7 @@ window.__ModuleLoader__.load({
         openCreateProject,
         openSettings,
         openLeadSession,
+        openMemberSession,
         takeIntent,
         dispose,
       };
@@ -3152,6 +3181,12 @@ window.__ModuleLoader__.load({
         labelKey: `memberRuntime_${status}`,
         currentTaskTitle: typeof value.currentTaskTitle === 'string' ? value.currentTaskTitle.trim() : '',
       };
+    }
+
+    function memberSessionId(member) {
+      return member && typeof member.sessionId === 'string' && member.sessionId.trim()
+        ? member.sessionId.trim()
+        : '';
     }
 
     function projectHasExpert(project, slug) {
@@ -6988,7 +7023,7 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function ProjectMembers({ project, data, t, busy, onAddMember, onApplyTeam }) {
+    function ProjectMembers({ project, data, t, busy, onAddMember, onApplyTeam, onOpenMemberSession }) {
       const members = Array.isArray(project.members) ? project.members : [];
       const testingMembers = members.filter(member => isTestingAcceptanceMember(member, findMemberExpert(member, data.experts || [])));
       const testingMemberNames = testingMembers
@@ -7015,6 +7050,8 @@ window.__ModuleLoader__.load({
           const division = memberExpertDivisionLabel(member, expert);
           const runtime = memberRuntime(member);
           const testingAcceptance = isTestingAcceptanceMember(member, expert);
+          const sessionId = memberSessionId(member);
+          const sessionBusyKey = `openMemberSession:${member.id}`;
           return h('article', { className: 'at-member', key: member.id },
             h('span', { className: `at-avatar${emoji ? ' at-avatar-expert' : ''}`, 'aria-hidden': true }, emoji || initials(member.name)),
             h('div', { className: 'at-member-copy' },
@@ -7022,9 +7059,10 @@ window.__ModuleLoader__.load({
                 h('div', { className: 'at-member-name' }, member.name),
                 h(Badge, { tone: runtime.tone }, translate(t, runtime.labelKey)),
               ),
-              division || testingAcceptance ? h('div', { className: 'at-member-detail at-member-detail-badges' },
+              division || testingAcceptance || sessionId ? h('div', { className: 'at-member-detail at-member-detail-badges' },
                 division ? h(Badge, { tone: 'brand' }, division) : null,
                 testingAcceptance ? h(Badge, { tone: 'success' }, translate(t, 'testingAcceptance')) : null,
+                sessionId ? h(Badge, { tone: 'brand' }, translate(t, 'memberSessionIndependent')) : null,
               ) : null,
               member.role ? h('div', { className: 'at-member-detail' }, member.role) : null,
               Array.isArray(member.skills) && member.skills.length ? h('div', { className: 'at-member-detail' }, member.skills.join(' · ')) : null,
@@ -7033,6 +7071,13 @@ window.__ModuleLoader__.load({
                 ? h('div', { className: 'at-member-task' }, translate(t, 'currentTask', { title: runtime.currentTaskTitle }))
                 : h('div', { className: 'at-member-task' }, translate(t, 'currentNoTask')),
               h(MemberPersonaPreview, { persona: member.personaSnapshot, t }),
+              sessionId && typeof onOpenMemberSession === 'function' ? h('div', { className: 'at-member-actions' },
+                h(Button, {
+                  small: true, icon: 'external', onClick: () => onOpenMemberSession(member),
+                  busy: busy === sessionBusyKey,
+                  disabled: Boolean(busy) && busy !== sessionBusyKey,
+                }, busy === sessionBusyKey ? translate(t, 'openingMemberSession') : translate(t, 'openMemberSession')),
+              ) : null,
             ),
           );
         })) : h('p', { className: 'at-hint' }, translate(t, 'noMembers')),
@@ -7048,7 +7093,7 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function ProjectDetail({ project, data, t, locale, busy, onBack, onStartLead, onOpenLead, onOpenDshProject, onAddMember, onApplyTeam, onCreateTask, onOpenTask, onToggleAutoAdvance }) {
+    function ProjectDetail({ project, data, t, locale, busy, onBack, onStartLead, onOpenLead, onOpenMemberSession, onOpenDshProject, onAddMember, onApplyTeam, onCreateTask, onOpenTask, onToggleAutoAdvance }) {
       const projectStatsTitleId = React.useId();
       const autoAdvanceId = React.useId();
       const tabIdPrefix = React.useId();
@@ -7227,7 +7272,7 @@ window.__ModuleLoader__.load({
           )
           : tab.id === 'pipeline' ? h(TaskTimeline, { project, tasks, t, locale, onOpenTask, onStartLead, onOpenLead, busy })
             : tab.id === 'board' ? h(Kanban, { project, tasks, t, locale, onOpenTask, onStartLead, onOpenLead, busy })
-              : h(ProjectMembers, { project, data, t, busy, onAddMember, onApplyTeam }),
+              : h(ProjectMembers, { project, data, t, busy, onAddMember, onApplyTeam, onOpenMemberSession }),
         ))),
       );
     }
@@ -7608,6 +7653,23 @@ window.__ModuleLoader__.load({
           if (mountedRef.current) setNotice({ tone: 'error', message: translate(actionT, 'error_openSession') });
         }
       };
+      const openMemberSession = async member => {
+        const actionT = bindLocale(ensureLocale ? ensureLocale() : null, t);
+        if (busyRef.current) return;
+        const memberId = member && member.id !== undefined && member.id !== null ? member.id : 'unknown';
+        busyRef.current = true;
+        setBusy(`openMemberSession:${memberId}`);
+        setNotice(null);
+        try {
+          await controller.openMemberSession(member);
+          if (mountedRef.current) setNotice({ tone: 'success', message: translate(actionT, 'memberSessionOpened') });
+        } catch (sessionError) {
+          if (mountedRef.current) setNotice({ tone: 'error', message: translate(actionT, 'error_openMemberSession') });
+        } finally {
+          busyRef.current = false;
+          if (mountedRef.current) setBusy(null);
+        }
+      };
       const openDshProject = async project => {
         const actionT = bindLocale(ensureLocale ? ensureLocale() : null, t);
         const workspaceId = projectWorkspaceId(project);
@@ -7723,6 +7785,7 @@ window.__ModuleLoader__.load({
           onBack: () => setView({ kind: 'overview' }),
           onStartLead: () => runAction('startLead', { projectId: currentProject.id }, 'leadStarted', `startLead:${currentProject.id}`).catch(() => {}),
           onOpenLead: () => openLeadSession(currentProject),
+          onOpenMemberSession: openMemberSession,
           onOpenDshProject: () => openDshProject(currentProject),
           onAddMember: () => setDialog({ kind: 'member', projectId: currentProject.id }),
           onApplyTeam: () => setDialog({ kind: 'applyTeam', projectId: currentProject.id }),

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { TeamHost } from '../lib/host.js'
 import { MetadataStore } from '../lib/store.js'
-import { FakeContext, installWorkspaces, settle } from './helpers/fake-runtime.js'
+import { completeMemberAgent, FakeContext, installWorkspaces, settle } from './helpers/fake-runtime.js'
 
 async function setup(t, options = {}) {
   const ctx = new FakeContext(options)
@@ -535,8 +535,10 @@ test('persists and dispatches a manual member persona snapshot', async t => {
     title: 'Review with manual persona',
     assigneeMemberId: added.member.id,
   })
-  await host.dispatchTask({ projectId: project.id, taskId: task.task.id, expectedRevision: task.task.revision })
-  assert.match(ctx.subagents.activations.at(-1).spec.prompt[0].text, /手动成员人格：先验证证据。/)
+  const dispatched = await host.dispatchTask({ projectId: project.id, taskId: task.task.id, expectedRevision: task.task.revision })
+  const memberAgent = ctx.agents.get(dispatched.sessionId)
+  assert.match(memberAgent.sections[0].text, /手动成员人格：先验证证据。/)
+  assert.doesNotMatch(ctx.agents.get(project.lead.sessionId).sections[0].text, /手动成员人格：先验证证据。/)
 })
 
 test('moves a task from ready through dispatch, review, and done', async t => {
@@ -564,10 +566,15 @@ test('moves a task from ready through dispatch, review, and done', async t => {
   })
   assert.equal(dispatched.task.status, 'in_progress')
   assert.equal(dispatched.task.reviewStatus, 'none')
-  assert.equal(dispatched.task.assigneeSessionId, dispatched.childId)
-  const activation = ctx.subagents.activations.at(-1).activation
-  assert.equal(Object.hasOwn(ctx.subagents.activations.at(-1).spec, 'agentOptions'), false)
-  activation.resolve({ stopReason: 'completed', output: [{ type: 'text', text: 'Implemented and tested' }] })
+  assert.equal(dispatched.task.assigneeSessionId, dispatched.teamOwnerSessionId)
+  assert.equal(ctx.subagents.activations.length, 1)
+  assert.equal(ctx.subagents.activations[0].activation.childId, dispatched.teamOwnerSessionId)
+  assert.deepEqual(ctx.agentCalls.create.at(-1).meta, { cwd: project.directory })
+  assert.equal(Object.hasOwn(ctx.agentCalls.create.at(-1).meta, 'parentSession'), false)
+  completeMemberAgent(ctx.agents.get(dispatched.sessionId), JSON.stringify({
+    criteriaIds: created.task.acceptance.map(item => item.id),
+    evidence: 'Implemented and tested',
+  }))
   await settle()
   await store.idle()
 
@@ -629,11 +636,21 @@ test('topologically sorts forward dependencies and enforces the dependency gate'
   )
 
   await host.dispatchTask({ projectId: project.id, taskId: foundation.id, expectedRevision: foundation.revision })
-  ctx.subagents.activations.at(-1).activation.resolve({ stopReason: 'completed', output: [{ type: 'text', text: 'Foundation done' }] })
+  completeMemberAgent(ctx.agents.get((await host.getProject(project.id)).members.find(member => member.role === 'member').sessionId), JSON.stringify({
+    criteriaIds: foundation.acceptance.map(item => item.id),
+    evidence: 'Foundation done',
+  }))
+  await settle()
   await settle()
   await store.idle()
-  state = await host.listState()
-  const foundationReview = taskFrom(state, project.id, foundation.id)
+  let foundationReview
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    state = await host.listState()
+    foundationReview = taskFrom(state, project.id, foundation.id)
+    if (foundationReview.reviewStatus === 'pending') break
+    await settle()
+  }
+  assert.equal(foundationReview.reviewStatus, 'pending')
   await host.reviewTask({ projectId: project.id, taskId: foundation.id, expectedRevision: foundationReview.revision, decision: 'approve' })
   state = await host.listState()
   assert.equal(taskFrom(state, project.id, integration.id).status, 'ready')
@@ -768,7 +785,7 @@ test('enforces lead-only planning/review and assigned-member submission', async 
     assigneeMemberId: member.member.id,
   })
   const dispatched = await host.dispatchTask({ projectId: project.id, taskId: task.task.id, expectedRevision: task.task.revision }, root)
-  const owner = ctx.agents.get(dispatched.childId)
+  const owner = ctx.agents.get(dispatched.teamOwnerSessionId)
   assert.ok(owner)
   await assert.rejects(
     host.submitTask({
@@ -800,18 +817,14 @@ test('marks failed dispatches blocked and allows a clean retry', async t => {
   const { project } = await createStartedProject(host, 'Retry')
   const created = await host.createTask({ projectId: project.id, title: 'Retry me' })
   const dispatched = await host.dispatchTask({ projectId: project.id, taskId: created.task.id, expectedRevision: created.task.revision })
-  ctx.subagents.activations.at(-1).activation.resolve({
-    stopReason: 'error',
-    output: [],
-    diagnostic: 'provider unavailable',
-  })
+  completeMemberAgent(ctx.agents.get(dispatched.sessionId), '', { reason: { kind: 'error', error: { message: 'provider unavailable' } } })
   await settle()
   await store.idle()
   let state = await host.listState()
   let task = taskFrom(state, project.id, created.task.id)
   assert.equal(task.status, 'blocked')
   assert.equal(task.reviewStatus, 'blocked')
-  assert.equal(task.feedback, 'provider unavailable')
+  assert.equal(task.feedback, 'Member session ended with provider unavailable')
   assert.equal(task.assigneeSessionId, null)
 
   const reset = await host.updateTask({

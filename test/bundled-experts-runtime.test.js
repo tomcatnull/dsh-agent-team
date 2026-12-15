@@ -92,12 +92,12 @@ test('dispatch uses the bundled persona before any Agency persona service', asyn
     title: 'Dispatch with bundled persona',
     assigneeMemberId: member.id,
   })
-  await host.dispatchTask({
+  const dispatched = await host.dispatchTask({
     projectId: created.project.id,
     taskId: task.task.id,
     expectedRevision: task.task.revision,
   })
-  assert.ok(ctx.subagents.activations[0].spec.prompt[0].text.includes(persona))
+  assert.ok(ctx.agents.get(dispatched.sessionId).sections[0].text.includes(persona))
   assert.equal(personaCalls, 0)
   assert.equal(remotePromptCalls, 0)
 })

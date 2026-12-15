@@ -181,7 +181,7 @@ test('ignores a completed task historical owner when removing the retired preset
     action: 'complete',
   })
   assert.equal(completed.status, 'completed')
-  assert.equal(completed.ownerId, dispatched.childId)
+  assert.equal(completed.ownerId, dispatched.teamOwnerSessionId)
   const key = taskMetaKey(project.id, created.task.id)
   await store.mutate(draft => {
     const meta = draft.taskMeta[key]
@@ -206,7 +206,7 @@ test('ignores a completed task historical owner when removing the retired preset
   assert.deepEqual(meta.evidence, beforeMeta.evidence)
   const native = ctx.agentTeams.listTasks(lead).find(task => task.id === created.task.id)
   assert.equal(native.status, 'completed')
-  assert.equal(native.ownerId, dispatched.childId)
+  assert.equal(native.ownerId, dispatched.teamOwnerSessionId)
 })
 
 test('safely migrates an in-progress retired architect task and preserves its evidence and history', async t => {
@@ -368,11 +368,11 @@ test('auto advance synchronizes a legacy team before dispatching its migrated ta
   const tester = synchronized.members.find(member => member.teamMemberId === 'fullstack-product-test-automation-engineer')
   assert.equal(synchronized.teamSnapshot.version, 2)
   assert.equal(synchronized.members.some(member => member.id === architect.id), false)
-  assert.equal(ctx.subagents.activations.length, 1)
-  assert.ok(ctx.subagents.activations[0].spec.label.startsWith(`${tester.name}:`))
+  assert.equal(ctx.agentCalls.create.length, 1)
+  assert.ok(ctx.agents.get(ctx.agentCalls.create[0].sessionId).followups[0].content[0].text.includes(tester.name))
   const native = ctx.agentTeams.listTasks(lead)[0]
   assert.equal(native.status, 'in_progress')
-  assert.equal(native.ownerId, ctx.subagents.activations[0].activation.childId)
+  assert.equal(native.ownerId, ctx.subagents.activations.at(-1).activation.childId)
 })
 
 test('preset synchronization shares the project lock with dispatch', async t => {
@@ -411,14 +411,14 @@ test('preset synchronization shares the project lock with dispatch', async t => 
     assigneeMemberId: frontend.id,
   })
   await settle()
-  assert.equal(ctx.subagents.activations.length, 1)
+  assert.equal(ctx.agentCalls.create.length, 1)
   releaseGate()
   const [synced, dispatched] = await Promise.all([synchronization, dispatch])
   assert.equal(synced.status, 'synced')
-  assert.equal(ctx.subagents.activations.length, 2)
+  assert.equal(ctx.agentCalls.create.length, 2)
   assert.equal(dispatched.task.assigneeMemberId, frontend.id)
   const native = ctx.agentTeams.listTasks(lead).find(task => task.id === pending.task.id)
-  assert.equal(native.ownerId, dispatched.childId)
+  assert.equal(native.ownerId, dispatched.teamOwnerSessionId)
 })
 
 test('createTask, updateTask, and planTasks wait for an in-progress preset synchronization', async t => {

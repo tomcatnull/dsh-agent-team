@@ -5,7 +5,7 @@ import { TeamHost } from '../lib/host.js'
 import { MetadataStore } from '../lib/store.js'
 import { taskMetaKey } from '../lib/task-view.js'
 import { registerTools } from '../lib/tools.js'
-import { FakeContext, settle } from './helpers/fake-runtime.js'
+import { completeMemberAgent, FakeContext, settle } from './helpers/fake-runtime.js'
 
 async function setup(t, options = {}) {
   const ctx = new FakeContext(options)
@@ -46,14 +46,15 @@ async function dispatchAndSubmit(host, ctx, projectId, extra = {}) {
     expectedRevision: created.task.revision,
   })
   const owner = ctx.agents.get(dispatched.childId)
-  const submitted = await host.submitTask({
-    projectId,
-    taskId: created.task.id,
-    expectedRevision: dispatched.task.revision,
-    evidence: 'Implemented and verified',
+  completeMemberAgent(owner, JSON.stringify({
     criteriaIds: created.task.acceptance.map(item => item.id),
-  }, owner)
-  return { created, dispatched, owner, submitted }
+    evidence: 'Implemented and verified',
+  }))
+  await settle()
+  await host.store.idle()
+  const submitted = (await host.listState()).tasks.find(task => task.id === created.task.id)
+  assert.ok(submitted, `auto submission missing for ${created.task.id}: ${JSON.stringify((await host.listState()).tasks)}`)
+  return { created, dispatched, owner, teamOwner: ctx.agents.get(dispatched.teamOwnerSessionId), submitted: { task: submitted } }
 }
 
 function followupText(agent) {
@@ -111,7 +112,7 @@ test('automatically dispatches a ready task through the existing dispatch path',
 
   await host.autoAdvanceTick()
 
-  assert.equal(ctx.subagents.activations.length, 1)
+  assert.equal(ctx.agentCalls.create.length, 1)
   assert.equal(ctx.toolExecutionCalls.length, 1)
   const toolCall = ctx.toolExecutionCalls[0]
   assert.equal(toolCall.agent, leadAgent)
@@ -124,11 +125,11 @@ test('automatically dispatches a ready task through the existing dispatch path',
     expected_revision: created.task.revision,
     assignee_member_id: project.members.find(member => member.role === 'member').id,
   })
-  const activation = ctx.subagents.activations[0]
-  assert.match(activation.spec.prompt[0].text, /Ready work/)
+  const activation = ctx.agents.get(ctx.agentCalls.create[0].sessionId)
+  assert.match(activation.followups[0].content[0].text, /Ready work/)
   const nativeTask = ctx.agentTeams.listTasks(leadAgent).find(task => task.id === created.task.id)
   assert.equal(nativeTask.status, 'in_progress')
-  assert.equal(nativeTask.ownerId, activation.activation.childId)
+  assert.equal(nativeTask.ownerId, ctx.subagents.activations.at(-1).activation.childId)
   assert.equal(leadAgent.followups.length, 1)
 })
 
@@ -141,7 +142,7 @@ test('pauses for missing acceptance, reminds once, and resumes after team_update
   })
 
   await host.autoAdvanceTick()
-  assert.equal(ctx.subagents.activations.length, 0)
+  assert.equal(ctx.agentCalls.create.length, 0)
   assert.equal(ctx.toolExecutionCalls.length, 0)
   assert.equal(leadAgent.followups.length, 2)
   const reminder = followupText(leadAgent)
@@ -152,7 +153,7 @@ test('pauses for missing acceptance, reminds once, and resumes after team_update
 
   await host.autoAdvanceTick()
   assert.equal(leadAgent.followups.length, 2)
-  assert.equal(ctx.subagents.activations.length, 0)
+  assert.equal(ctx.agentCalls.create.length, 0)
 
   const updateTool = ctx.toolDefinitions.find(tool => tool.name === 'team_update_task')
   const updated = await updateTool.execute({
@@ -166,7 +167,7 @@ test('pauses for missing acceptance, reminds once, and resumes after team_update
   assert.equal(updated.task.acceptance[0].text, 'Task without criteria is verified')
 
   await host.autoAdvanceTick()
-  assert.equal(ctx.subagents.activations.length, 1)
+  assert.equal(ctx.agentCalls.create.length, 1)
   assert.equal(leadAgent.followups.length, 2)
 })
 
@@ -215,7 +216,7 @@ test('does not silently enable a legacy live project without autoAdvance', async
 
   await host.autoAdvanceTick()
 
-  assert.equal(ctx.subagents.activations.length, 0)
+  assert.equal(ctx.agentCalls.create.length, 0)
 })
 
 test('treats tool execution errors as dispatch failures without bypassing the tool pipeline', async t => {
@@ -242,7 +243,7 @@ test('treats tool execution errors as dispatch failures without bypassing the to
   await host.autoAdvanceTick()
   await host.autoAdvanceTick()
   assert.equal(executions, 1)
-  assert.equal(ctx.subagents.activations.length, 0)
+  assert.equal(ctx.agentCalls.create.length, 0)
   assert.equal(warnings.filter(message => message.includes('denied by tool guard')).length, 1)
 })
 
@@ -254,21 +255,21 @@ test('prefers the stored assignee and skips busy members while falling back to t
 
   const assigned = await createReadyTask(host, project.id, { assigneeMemberId: added.member.id })
   await host.autoAdvanceTick()
-  assert.equal(ctx.subagents.activations.length, 1)
-  assert.equal(ctx.subagents.activations[0].spec.label.startsWith('Second executor:'), true)
+  assert.equal(ctx.agentCalls.create.length, 1)
+  assert.equal((await host.getProject(project.id)).members.find(member => member.id === added.member.id).runtime.currentTaskId, assigned.task.id)
 
   const busyTask = await createReadyTask(host, project.id, {
     title: 'Wait for busy member',
     assigneeMemberId: added.member.id,
   })
   await host.autoAdvanceTick()
-  assert.equal(ctx.subagents.activations.length, 1)
+  assert.equal(ctx.agentCalls.create.length, 1)
   assert.equal(ctx.agentTeams.listTasks(ctx.agents.get(project.lead.sessionId)).find(task => task.id === busyTask.task.id).status, 'pending')
 
   const fallback = await createReadyTask(host, project.id, { title: 'Use first idle member' })
   await host.autoAdvanceTick()
-  assert.equal(ctx.subagents.activations.length, 2)
-  assert.equal(ctx.subagents.activations[1].spec.label.startsWith(`${firstMember.name}:`), true)
+  assert.equal(ctx.agentCalls.create.length, 2)
+  assert.equal((await host.getProject(project.id)).members.find(member => member.id === firstMember.id).runtime.currentTaskId, fallback.task.id)
   const state = await host.listState()
   assert.equal(state.tasks.find(task => task.id === fallback.task.id).assigneeMemberId, firstMember.id)
   assert.equal(state.tasks.find(task => task.id === assigned.task.id).assigneeMemberId, added.member.id)
@@ -281,7 +282,7 @@ test('does not dispatch or remind while the lead is running', async t => {
   leadAgent.status = 'running'
 
   await host.autoAdvanceTick()
-  assert.equal(ctx.subagents.activations.length, 0)
+  assert.equal(ctx.agentCalls.create.length, 0)
   assert.equal(leadAgent.followups.length, 1)
 
   leadAgent.status = 'idle'
@@ -338,33 +339,43 @@ test('follows up the original idle owner for changes-requested work and deduplic
   })
 
   await host.autoAdvanceTick()
-  assert.equal(owner.followups.length, 1)
+  assert.equal(owner.followups.length, 2)
   assert.equal(leadAgent.followups.length, 1)
   assert.match(followupText(owner), /请补充回归测试证据。/)
-  assert.match(followupText(owner), /team_submit_task/)
+  assert.match(followupText(owner), /"criteriaIds"/)
+  assert.match(followupText(owner), /Do not call team_submit_task/)
   assert.match(followupText(owner), new RegExp(created.task.id))
   await host.autoAdvanceTick()
-  assert.equal(owner.followups.length, 1)
+  assert.equal(owner.followups.length, 2)
+
+  completeMemberAgent(owner, JSON.stringify({
+    criteriaIds: created.task.acceptance.map(item => item.id),
+    evidence: 'Revised and verified',
+  }))
+  await settle()
+  await host.store.idle()
 
   owner.status = 'running'
   await store.mutate(draft => {
     const meta = draft.taskMeta[taskMetaKey(project.id, created.task.id)]
+    meta.reviewStatus = 'changes_requested'
     meta.updatedAt = '2026-12-14T00:00:02.000Z'
   })
   await host.autoAdvanceTick()
-  assert.equal(owner.followups.length, 1)
+  assert.equal(owner.followups.length, 2)
 
   owner.status = 'idle'
   await host.autoAdvanceTick()
-  assert.equal(owner.followups.length, 2)
+  assert.equal(owner.followups.length, 3)
 
   ctx.disposeAgent(owner)
   await store.mutate(draft => {
     const meta = draft.taskMeta[taskMetaKey(project.id, created.task.id)]
+    meta.reviewStatus = 'changes_requested'
     meta.updatedAt = '2026-12-14T00:00:03.000Z'
   })
   await host.autoAdvanceTick()
-  assert.equal(owner.followups.length, 2)
+  assert.equal(owner.followups.length, 3)
 })
 
 test('sends one completion summary per completed task collection', async t => {
@@ -417,7 +428,7 @@ test('does not advance a project with autoAdvance disabled', async t => {
   await createReadyTask(host, project.id)
 
   await host.autoAdvanceTick()
-  assert.equal(ctx.subagents.activations.length, 0)
+  assert.equal(ctx.agentCalls.create.length, 0)
 
   await dispatchAndSubmit(host, ctx, project.id, { title: 'Manual review only' })
   await host.autoAdvanceTick()
@@ -435,7 +446,7 @@ test('ignores paused projects and projects without a live lead', async t => {
   ctx.disposeAgent(offline.leadAgent)
 
   await host.autoAdvanceTick()
-  assert.equal(ctx.subagents.activations.length, 0)
+  assert.equal(ctx.agentCalls.create.length, 0)
   assert.equal(paused.leadAgent.followups.length, 1)
   assert.equal(offline.leadAgent.followups.length, 1)
 })
@@ -454,7 +465,7 @@ test('warns once for a failed dispatch at the same native revision', async t => 
   assert.equal(warnings.filter(message => message.includes('auto-advance dispatch failed')).length, 1)
   await host.autoAdvanceTick()
   assert.equal(warnings.filter(message => message.includes('auto-advance dispatch failed')).length, 1)
-  assert.equal(ctx.subagents.activations.length, 0)
+  assert.equal(ctx.agentCalls.create.length, 0)
 
   await ctx.agentTeams.updateTask(leadAgent, {
     taskId: created.task.id,
@@ -480,13 +491,13 @@ test('pauses the whole project and reminds once when any task is blocked', async
   await createReadyTask(host, project.id, { title: 'Must remain pending' })
 
   await host.autoAdvanceTick()
-  assert.equal(ctx.subagents.activations.length, 1)
+  assert.equal(ctx.agentCalls.create.length, 1)
   assert.equal(leadAgent.followups.length, 2)
   assert.match(followupText(leadAgent), /阻塞任务/)
   assert.match(followupText(leadAgent), /项目自动推进已暂停/)
   assert.match(followupText(leadAgent), /不要自动改状态或绕过门禁/)
   assert.doesNotMatch(followupText(leadAgent), /team_review_task/)
-  assert.equal(review.owner.followups.length, 0)
+  assert.equal(review.owner.followups.length, 1)
   await host.autoAdvanceTick()
   assert.equal(leadAgent.followups.length, 2)
   const nativeTask = ctx.agentTeams.listTasks(leadAgent).find(task => task.id === created.task.id)
@@ -520,7 +531,7 @@ test('persists autoAdvance=false after three automatic review cycles for one tas
         expectedRevision: current.task.revision,
         evidence: `第 ${cycle + 1} 次提交`,
         criteriaIds: current.task.acceptance.map(item => item.id),
-      }, first.owner)
+      }, first.teamOwner)
       await store.mutate(draft => {
         const meta = draft.taskMeta[taskMetaKey(project.id, first.created.task.id)]
         meta.updatedAt = `2026-12-14T00:00:0${cycle + 1}.000Z`
@@ -541,7 +552,7 @@ test('persists autoAdvance=false after three automatic review cycles for one tas
     expectedRevision: current.task.revision,
     evidence: '第四次提交',
     criteriaIds: current.task.acceptance.map(item => item.id),
-  }, first.owner)
+  }, first.teamOwner)
   await store.mutate(draft => {
     const meta = draft.taskMeta[taskMetaKey(project.id, first.created.task.id)]
     meta.updatedAt = '2026-12-14T00:00:04.000Z'

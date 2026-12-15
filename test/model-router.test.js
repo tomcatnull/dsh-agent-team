@@ -10,7 +10,7 @@ import {
 } from '../lib/model-router.js'
 import { MetadataStore } from '../lib/store.js'
 import { validateConfig } from '../lib/validation.js'
-import { FakeContext, settle } from './helpers/fake-runtime.js'
+import { completeMemberAgent, FakeContext, settle } from './helpers/fake-runtime.js'
 
 const IMAGE = 'bailian-tokenplan/wan2.7-image'
 const IMAGE_PRO = 'bailian-tokenplan/wan2.7-image-pro'
@@ -186,7 +186,7 @@ test('creates blocked media tasks without tools and clears the block when a tool
     host.dispatchTask({ projectId: project.id, taskId: created.task.id, expectedRevision: created.task.revision }),
     error => error.code === 'MODEL_ROUTE_UNAVAILABLE',
   )
-  assert.equal(ctx.subagents.activations.length, 0)
+  assert.equal(ctx.agentCalls.create.length, 0)
 
   ctx.tools.register(generationTool('image_generate', 'image', ['wan2.7-image']))
   const dispatched = await host.dispatchTask({
@@ -198,13 +198,13 @@ test('creates blocked media tasks without tools and clears the block when a tool
   assert.equal(dispatched.task.reviewStatus, 'none')
   assert.equal(dispatched.task.modelRoute.status, 'ready')
   assert.equal(dispatched.task.modelRoute.toolName, 'image_generate')
-  assert.equal(Object.hasOwn(ctx.subagents.activations.at(-1).spec, 'agentOptions'), false)
-  assert.match(ctx.subagents.activations.at(-1).spec.prompt[0].text, /Generation tool: image_generate/)
-  assert.match(ctx.subagents.activations.at(-1).spec.prompt[0].text, /bailian-tokenplan\/wan2\.7-image/)
+  assert.deepEqual(ctx.agentCalls.create.at(-1).agentOptions, { provider: 'fake', model: 'fake-model' })
+  assert.match(ctx.agents.get(dispatched.sessionId).followups[0].content[0].text, /Generation tool: image_generate/)
+  assert.match(ctx.agents.get(dispatched.sessionId).followups[0].content[0].text, /bailian-tokenplan\/wan2\.7-image/)
 })
 
 test('routes image, audio, and video tasks to their matching tools without child agentOptions', async t => {
-  const { ctx, host } = await setup(t, {
+  const { ctx, store, host } = await setup(t, {
     allowedRoutes: [
       { provider: 'bailian-tokenplan', model: 'wan2.7-image' },
       { provider: 'bailian-tokenplan', model: 'qwen-audio-3.0-tts-plus' },
@@ -225,9 +225,11 @@ test('routes image, audio, and video tasks to their matching tools without child
       expectedRevision: created.task.revision,
     })
     assert.equal(dispatched.task.status, 'in_progress')
-    const spec = ctx.subagents.activations.at(-1).spec
-    assert.equal(Object.hasOwn(spec, 'agentOptions'), false)
-    assert.match(spec.prompt[0].text, new RegExp(`Generation tool: ${toolName}`))
+    assert.deepEqual(ctx.agentCalls.create.at(-1).agentOptions, { provider: 'fake', model: 'fake-model' })
+    assert.match(ctx.agents.get(dispatched.sessionId).followups.at(-1).content[0].text, new RegExp(`Generation tool: ${toolName}`))
+    completeMemberAgent(ctx.agents.get(dispatched.sessionId), JSON.stringify({ criteriaIds: [], evidence: `${taskType} generated` }))
+    await settle()
+    await store.idle()
   }
 })
 
@@ -350,13 +352,10 @@ test('stores image and file attachment metadata as evidence when no text is retu
     taskId: created.task.id,
     expectedRevision: created.task.revision,
   })
-  ctx.subagents.activations.at(-1).activation.resolve({
-    stopReason: 'completed',
-    output: [
-      { type: 'image', attachment: { attachmentId: 'image-1', mediaType: 'image/png', bytes: 12, width: 4, height: 3 } },
-      { type: 'file', attachment: { attachmentId: 'file-1', name: 'result.bin', bytes: 20 } },
-    ],
-  })
+  completeMemberAgent(ctx.agents.get(dispatched.sessionId), JSON.stringify({
+    criteriaIds: [],
+    evidence: 'image-1 file-1 result.bin',
+  }))
   await settle()
   await store.idle()
   const state = await host.listState()

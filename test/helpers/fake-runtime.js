@@ -274,6 +274,10 @@ class FakeAgentTeams {
           delete task.ownerName
           break
         }
+        const ownerAgent = this.ctx.agents.get(request.owner)
+        if (ownerAgent === undefined || this.ctx.subagents.rootOf(ownerAgent) !== root) {
+          throw fakeError('TEAM_TASK_INVALID_OWNER', 'owner must be the team root or a continuable descendant')
+        }
         if (!taskView(board, task).ready) throw fakeError('TEAM_TASK_BLOCKED', 'task is blocked')
         task.status = 'in_progress'
         task.ownerId = request.owner
@@ -292,15 +296,44 @@ class FakeAgentTeams {
   }
 }
 
-function createAgent(ctx, id, selection = ctx.agentDefaultModel.currentSelection(), cwd) {
+function createAgent(ctx, id, selection = ctx.agentDefaultModel.currentSelection(), cwd, meta = {}, driveFollowups = false) {
   const sections = []
+  const stored = ctx.sessions.get(id)
+  const events = structuredClone(stored?.events ?? [])
+  let seq = stored?.seq ?? events.reduce((latest, event) => Math.max(latest, event.seq ?? 0), 0)
+  let turn = events.reduce((latest, event) => Math.max(latest, event.type === 'turn/start' ? event.data.turn : 0), 0)
+  const session = {
+    ...(stored ?? {}),
+    id,
+    header: { id, ...(cwd === undefined ? {} : { cwd }), ...(stored?.header ?? {}), ...meta },
+    events,
+    seq,
+    readEvents: async (fromSeq = 0) => structuredClone(events.filter(event => event.seq >= fromSeq)),
+    snapshotEvents: (fromSeq = 0) => structuredClone(events.filter(event => event.seq >= fromSeq)),
+  }
+  const appendEvent = (type, data) => {
+    const event = { type, seq: ++seq, time: Date.now(), data: structuredClone(data) }
+    events.push(event)
+    session.seq = seq
+    return event
+  }
+  ctx.sessions.set(id, session)
+  let selected = selection === null || selection === undefined ? undefined : { ...selection }
+  const idleWaiters = []
+  let pendingRuns = 0
   const agent = {
     id,
     status: 'idle',
     followups: [],
     sections,
-    session: { id, header: { id, ...(cwd === undefined ? {} : { cwd }) } },
-    model: { current: () => selection === null || selection === undefined ? undefined : { ...selection } },
+    session,
+    model: {
+      current: () => selected === undefined ? undefined : { ...selected },
+      select(next) {
+        selected = { ...next }
+        appendEvent('model/selection', selected)
+      },
+    },
     ctx: {
       systemPrompt: {
         getSectionOrder: () => 10,
@@ -315,10 +348,53 @@ function createAgent(ctx, id, selection = ctx.agentDefaultModel.currentSelection
     },
     followup(message) {
       agent.followups.push(message)
+      turn += 1
+      appendEvent('turn/start', { turn })
+      appendEvent('user/message', message)
+      pendingRuns += 1
+      if (driveFollowups) agent.status = 'running'
+    },
+    whenIdle() {
+      if (pendingRuns === 0) return Promise.resolve()
+      return new Promise(resolve => idleWaiters.push(resolve))
+    },
+    finishForDisposal() {
+      pendingRuns = 0
+      agent.status = 'idle'
+      for (const resolve of idleWaiters.splice(0)) resolve()
     },
   }
   ctx.agents.register(agent)
   return agent
+}
+
+export function completeMemberAgent(agent, text = '', { reason = { kind: 'completed' }, priorTexts = [] } = {}) {
+  if (typeof agent.finishForDisposal !== 'function') throw new Error('agent is not a fake runtime agent')
+  const events = agent.session.events
+  const turn = events.reduce((latest, event) => Math.max(latest, event.type === 'turn/start' ? event.data.turn : 0), 0)
+  const append = (type, data) => {
+    const event = { type, seq: ++agent.session.seq, time: Date.now(), data: structuredClone(data) }
+    events.push(event)
+    return event
+  }
+  for (const priorText of priorTexts) {
+    append('assistant/message', {
+      turn,
+      step: 1,
+      message: { role: 'assistant', content: [{ type: 'text', text: priorText }] },
+      stream: [],
+    })
+  }
+  if (text !== '') {
+    append('assistant/message', {
+      turn,
+      step: 1,
+      message: { role: 'assistant', content: [{ type: 'text', text }] },
+      stream: [],
+    })
+  }
+  append('turn/end', { turn, reason })
+  agent.finishForDisposal()
 }
 
 class FakeSubagents {
@@ -345,7 +421,10 @@ class FakeSubagents {
   async startActivation(spec) {
     const childId = randomUUID()
     this.parents.set(childId, spec.parent.id)
-    const child = createAgent(this.ctx, childId, spec.parent.model.current())
+    const child = createAgent(this.ctx, childId, spec.parent.model.current(), undefined, {
+      parentSession: spec.parent.id,
+      origin: 'subagent',
+    })
     let resolve
     let reject
     const result = new Promise((res, rej) => { resolve = res; reject = rej })
@@ -365,7 +444,10 @@ class FakeSubagents {
   createChild(parent) {
     const childId = randomUUID()
     this.parents.set(childId, parent.id)
-    return createAgent(this.ctx, childId, parent.model.current())
+    return createAgent(this.ctx, childId, parent.model.current(), undefined, {
+      parentSession: parent.id,
+      origin: 'subagent',
+    })
   }
 }
 
@@ -403,6 +485,8 @@ export class FakeContext {
           options.sessionId,
           options.agentOptions ?? this.agentDefaultModel.currentSelection(),
           options.meta?.cwd,
+          options.meta ?? {},
+          true,
         )
         await options.setup?.(agent.ctx, agent)
         let disposed = false
@@ -422,6 +506,8 @@ export class FakeContext {
           options.resumeSessionId,
           options.agentOptions ?? this.agentDefaultModel.currentSelection(),
           this.sessions.get(options.resumeSessionId)?.header?.cwd,
+          {},
+          true,
         )
         await options.setup?.(agent.ctx, agent)
         let disposed = false
@@ -551,6 +637,7 @@ export class FakeContext {
   }
 
   disposeAgent(agent) {
+    agent.finishForDisposal?.()
     this.agentMap.delete(agent.id)
     this.agentOrder = this.agentOrder.filter(id => id !== agent.id)
     this.emit('agent/disposed', { agent })

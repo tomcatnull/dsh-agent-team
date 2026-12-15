@@ -4,7 +4,7 @@ import { TeamHost } from '../lib/host.js'
 import { MetadataStore } from '../lib/store.js'
 import { taskMetaKey } from '../lib/task-view.js'
 import { registerTools } from '../lib/tools.js'
-import { FakeContext, settle } from './helpers/fake-runtime.js'
+import { completeMemberAgent, FakeContext, settle } from './helpers/fake-runtime.js'
 
 async function setup(t) {
   const ctx = new FakeContext()
@@ -219,9 +219,9 @@ test('auto advance migrates legacy team projects before dispatching their tasks'
   await host.autoAdvanceTick()
   await settle()
   assert.equal((await host.getProject(project.id)).members.some(member => member.id === generic.id), false)
-  assert.equal(ctx.subagents.activations.length, 1)
-  assert.ok(ctx.subagents.activations[0].spec.label.startsWith('测试工程师:'))
-  assert.ok(ctx.subagents.activations[0].spec.prompt[0].text.includes(`docs/agents/member-${tester.id}.md`))
+  assert.equal(ctx.agentCalls.create.length, 1)
+  const memberAgent = ctx.agents.get(ctx.agentCalls.create[0].sessionId)
+  assert.ok(memberAgent.followups[0].content[0].text.includes(`docs/agents/member-${tester.id}.md`))
   const state = await host.listState()
   assert.equal(state.tasks.find(task => task.id === created.task.id).assigneeMemberId, tester.id)
 })
@@ -245,7 +245,7 @@ test('auto advance continues other projects after one migration failure', async 
   }
 
   await host.autoAdvanceTick()
-  assert.equal(ctx.subagents.activations.length, 2)
+  assert.equal(ctx.agentCalls.create.length, 2)
   assert.ok(warnings.some(message => message.includes('first migration failed')))
 })
 
@@ -315,14 +315,14 @@ test('dispatch waits for an in-progress project migration before reading task ow
     assigneeMemberId: tester.id,
   })
   await settle()
-  assert.equal(ctx.subagents.activations.length, 0)
+  assert.equal(ctx.agentCalls.create.length, 0)
   releaseGate()
   const [migrated, dispatched] = await Promise.all([migration, dispatch])
   assert.equal(migrated.status, 'migrated')
-  assert.equal(ctx.subagents.activations.length, 1)
+  assert.equal(ctx.agentCalls.create.length, 1)
   assert.equal(dispatched.task.assigneeMemberId, tester.id)
   const native = ctx.agentTeams.listTasks(lead).find(task => task.id === created.task.id)
-  assert.equal(native.ownerId, dispatched.childId)
+  assert.equal(native.ownerId, dispatched.teamOwnerSessionId)
 })
 
 test('migration waits for an in-progress dispatch and does not orphan the new owner', async t => {
@@ -341,11 +341,11 @@ test('migration waits for an in-progress dispatch and does not orphan the new ow
   let markEntered
   const entered = new Promise(resolve => { markEntered = resolve })
   const gate = new Promise(resolve => { releaseGate = resolve })
-  const originalStart = ctx.subagents.startActivation.bind(ctx.subagents)
-  ctx.subagents.startActivation = async spec => {
+  const originalCreate = ctx.agents.create.bind(ctx.agents)
+  ctx.agents.create = async options => {
     markEntered()
     await gate
-    return originalStart(spec)
+    return originalCreate(options)
   }
 
   const dispatch = host.dispatchTask({
@@ -367,6 +367,6 @@ test('migration waits for an in-progress dispatch and does not orphan the new ow
   assert.equal(migrated.status, 'migrated')
   const native = ctx.agentTeams.listTasks(lead).find(task => task.id === created.task.id)
   assert.equal(native.status, 'in_progress')
-  assert.equal(native.ownerId, dispatched.childId)
+  assert.equal(native.ownerId, dispatched.teamOwnerSessionId)
   assert.equal((await host.getProject(project.id)).members.some(member => member.id === generic.id), false)
 })
