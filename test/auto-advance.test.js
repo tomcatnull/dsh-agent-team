@@ -378,7 +378,7 @@ test('follows up the original idle owner for changes-requested work and deduplic
   assert.equal(owner.followups.length, 3)
 })
 
-test('sends one completion summary per completed task collection', async t => {
+test('requests one delivery report per completed task collection and stops after submission', async t => {
   const { ctx, host } = await setup(t)
   const { project, leadAgent } = await startedProject(host)
   const first = await dispatchAndSubmit(host, ctx, project.id, { title: 'First deliverable' })
@@ -392,6 +392,9 @@ test('sends one completion summary per completed task collection', async t => {
   await host.autoAdvanceTick()
   assert.equal(leadAgent.followups.length, 2)
   assert.match(followupText(leadAgent), /全部完成/)
+  assert.match(followupText(leadAgent), /team_submit_project_report/)
+  assert.match(followupText(leadAgent), /中文交付报告/)
+  assert.match(followupText(leadAgent), /是否满足项目目标/)
   await host.autoAdvanceTick()
   assert.equal(leadAgent.followups.length, 2)
 
@@ -417,8 +420,46 @@ test('sends one completion summary per completed task collection', async t => {
   await host.autoAdvanceTick()
   assert.equal(leadAgent.followups.length, 3)
   assert.match(followupText(leadAgent), /2 个原生任务已全部完成/)
+  assert.match(followupText(leadAgent), /team_submit_project_report/)
   await host.autoAdvanceTick()
   assert.equal(leadAgent.followups.length, 3)
+
+  const submitted = await host.submitProjectReport({
+    projectId: project.id,
+    outcome: 'completed',
+    summary: '两项交付均已完成并满足项目目标。',
+    deliverables: ['First deliverable', 'Second deliverable'],
+    risks: [],
+  }, leadAgent)
+  assert.equal(submitted.project.status, 'completed')
+  await host.autoAdvanceTick()
+  assert.equal(leadAgent.followups.length, 3)
+})
+
+test('does not repeat the report reminder when an active project already has a report', async t => {
+  const { ctx, host } = await setup(t)
+  const { project, leadAgent } = await startedProject(host, 'Existing report')
+  const first = await dispatchAndSubmit(host, ctx, project.id)
+  await host.reviewTask({
+    projectId: project.id,
+    taskId: first.created.task.id,
+    expectedRevision: first.submitted.task.revision,
+    decision: 'approve',
+  })
+
+  await host.submitProjectReport({
+    projectId: project.id,
+    outcome: 'needs_changes',
+    summary: '任务已完成，但项目目标仍需补充验证。',
+    deliverables: ['当前实现'],
+    risks: ['需要补充回归验证'],
+  }, leadAgent)
+  assert.equal((await host.getProject(project.id)).status, 'active')
+
+  await host.autoAdvanceTick()
+  assert.equal(leadAgent.followups.length, 1)
+  await host.autoAdvanceTick()
+  assert.equal(leadAgent.followups.length, 1)
 })
 
 test('does not advance a project with autoAdvance disabled', async t => {

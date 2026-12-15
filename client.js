@@ -40,6 +40,11 @@ window.__ModuleLoader__.load({
       { id: 'board', labelKey: 'projectTabBoard' },
       { id: 'members', labelKey: 'projectTabMembers' },
     ]);
+    const REPORT_OUTCOMES = Object.freeze({
+      completed: { labelKey: 'reportOutcomeCompleted', tone: 'success' },
+      needs_changes: { labelKey: 'reportOutcomeNeedsChanges', tone: 'warn' },
+      blocked: { labelKey: 'reportOutcomeBlocked', tone: 'error' },
+    });
     const PRIORITIES = ['low', 'medium', 'high', 'urgent'];
     const TASK_TYPES = ['text', 'code', 'image', 'audio', 'video'];
     const MEMBER_RUNTIME_STATUSES = ['running', 'idle', 'offline'];
@@ -193,6 +198,22 @@ window.__ModuleLoader__.load({
       currentNoTask: '当前无任务',
       tasks: '任务',
       newTask: '新建任务',
+      reportTitle: '交付报告',
+      reportOutcomeCompleted: '已完成',
+      reportOutcomeNeedsChanges: '需返工',
+      reportOutcomeBlocked: '受阻',
+      reportSummary: '交付总结',
+      reportDeliverables: '交付物',
+      reportRisks: '风险 / 阻塞',
+      reportEmptyLead: '负责人正在整理交付报告',
+      reportEmptyCompleted: '任务完成后将在这里展示',
+      manualIntervention: '手动干预',
+      manualProjectHint: '任务创建与执行人分配默认由负责人决定；仅在需要时手动创建任务。',
+      manualTaskHint: '任务分配与成员反馈默认流向负责人；仅在需要时手动编辑、提交或审核。',
+      assigneeLeadManaged: '由负责人分配',
+      criterionDone: '已完成',
+      criterionPending: '未完成',
+      taskAttributes: '任务属性',
       noTasks: '此列暂无任务。',
       taskCount: '任务',
       doneOf: '验收完成',
@@ -778,6 +799,22 @@ window.__ModuleLoader__.load({
       currentNoTask: 'No current task',
       tasks: 'Tasks',
       newTask: 'New task',
+      reportTitle: 'Delivery report',
+      reportOutcomeCompleted: 'Completed',
+      reportOutcomeNeedsChanges: 'Needs changes',
+      reportOutcomeBlocked: 'Blocked',
+      reportSummary: 'Summary',
+      reportDeliverables: 'Deliverables',
+      reportRisks: 'Risks / blockers',
+      reportEmptyLead: 'The lead is preparing the delivery report',
+      reportEmptyCompleted: 'The report will appear here after the tasks are complete',
+      manualIntervention: 'Manual intervention',
+      manualProjectHint: 'The lead creates tasks and assigns executors by default. Create a task manually only when needed.',
+      manualTaskHint: 'Task assignments and member feedback go to the lead by default. Edit, submit, or review manually only when needed.',
+      assigneeLeadManaged: 'Assigned by the lead',
+      criterionDone: 'Done',
+      criterionPending: 'Not done',
+      taskAttributes: 'Task attributes',
       noTasks: 'No tasks in this column.',
       taskCount: 'tasks',
       doneOf: 'Acceptance complete',
@@ -1388,6 +1425,29 @@ window.__ModuleLoader__.load({
 .at-project-tab[aria-selected="true"]{border-bottom-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}
 .at-project-tabpanel{min-width:0}
 .at-project-tabpanel[hidden]{display:none}
+.at-project-report{min-width:0;margin-bottom:14px}
+.at-report-head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.at-report-head .at-panel-title{margin-bottom:0}
+.at-report-summary{margin:12px 0 0;color:var(--dsw-alias-label-primary);white-space:pre-wrap;overflow-wrap:anywhere}
+.at-report-section{min-width:0;margin-top:14px}
+.at-report-label{margin:0 0 6px;color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:650}
+.at-report-label-risk{color:var(--dsw-alias-state-error-primary)}
+.at-report-list{display:grid;gap:5px;min-width:0;margin:0;padding-left:18px}
+.at-report-list li{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.at-report-updated{margin:14px 0 0;color:var(--dsw-alias-label-secondary);font-size:11px}
+.at-report-empty{margin:12px 0 0}
+.at-manual-intervention{min-width:0;margin:0 0 14px;padding:0;overflow:hidden}
+.at-manual-intervention>summary{min-height:44px;padding:12px 16px;color:var(--dsw-alias-label-primary);font-weight:650;cursor:pointer;list-style-position:inside}
+.at-manual-intervention>summary:hover{background:var(--dsw-alias-bg-layer-2)}
+.at-manual-intervention>summary:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
+.at-manual-intervention-body{display:grid;gap:14px;min-width:0;padding:0 16px 16px;border-top:1px solid var(--dsw-alias-border-l1)}
+.at-manual-intervention-hint{margin:12px 0 0}
+.at-manual-section{min-width:0;margin-top:14px;padding-top:14px;border-top:1px solid var(--dsw-alias-border-l1)}
+.at-manual-section-title{margin:0 0 12px;font-size:13px;font-weight:650}
+.at-manual-actions{display:flex;flex-wrap:wrap;gap:8px}
+.at-criterion-marker{flex:0 0 18px;width:18px;color:var(--dsw-alias-label-secondary);font-weight:700;text-align:center}
+.at-criterion-marker-done{color:var(--dsw-alias-state-success-primary)}
+.at-readonly-value{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
     .at-timeline{display:grid;gap:14px;min-width:0}
     .at-timeline-summary{padding:14px 16px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1)}
     .at-timeline-summary .at-panel-title{margin-bottom:10px}
@@ -1835,6 +1895,7 @@ window.__ModuleLoader__.load({
 @keyframes at-sheet-in{from{transform:translateY(16px);opacity:0}to{transform:translateY(0);opacity:1}}
 @media(max-width:680px){.at-detail-header{flex-direction:column}.at-detail-header .at-detail-actions{justify-content:flex-start}.at-project-summary{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:680px){.at-task-session{align-items:flex-start;flex-direction:column}.at-task-session .at-button{width:100%}}
+@media(max-width:680px){.at-report-head{align-items:flex-start;flex-direction:column}.at-manual-intervention>summary{padding:12px}.at-manual-intervention-body{padding:0 12px 12px}}
 `;
 
     function safeService(ctx, name) {
@@ -3292,6 +3353,61 @@ window.__ModuleLoader__.load({
 
     function Badge({ tone = '', children }) {
       return h('span', { className: `at-badge${tone ? ` at-badge-${tone}` : ''}` }, children);
+    }
+
+    function reportTextList(value) {
+      return Array.isArray(value)
+        ? value.filter(item => typeof item === 'string').map(item => item.trim()).filter(Boolean)
+        : [];
+    }
+
+    function ProjectReportCard({ project, t, locale, hasTasks = false }) {
+      const titleId = React.useId();
+      const source = project && project.report && typeof project.report === 'object' ? project.report : null;
+      const outcome = source && REPORT_OUTCOMES[source.outcome] ? REPORT_OUTCOMES[source.outcome] : null;
+      const summary = source && typeof source.summary === 'string' ? source.summary.trim() : '';
+      const deliverables = reportTextList(source && source.deliverables);
+      const risks = reportTextList(source && source.risks);
+      const updatedAt = source && typeof source.updatedAt === 'string' ? source.updatedAt : '';
+      const hasReport = Boolean(source && (outcome || summary || deliverables.length || risks.length || updatedAt));
+      const emptyKey = project && (project.status === 'completed' || !hasTasks)
+        ? 'reportEmptyCompleted'
+        : 'reportEmptyLead';
+      return h('section', {
+        className: 'at-panel at-project-report',
+        'aria-labelledby': titleId,
+        'data-report-outcome': hasReport ? source.outcome : 'empty',
+      },
+        h('div', { className: 'at-report-head' },
+          h('h3', { className: 'at-panel-title', id: titleId }, translate(t, 'reportTitle')),
+          outcome ? h(Badge, { tone: outcome.tone }, translate(t, outcome.labelKey)) : null,
+        ),
+        hasReport ? h(React.Fragment, null,
+          summary ? h('div', { className: 'at-report-section' },
+            h('h4', { className: 'at-report-label' }, translate(t, 'reportSummary')),
+            h('p', { className: 'at-report-summary' }, summary),
+          ) : null,
+          deliverables.length ? h('div', { className: 'at-report-section' },
+            h('h4', { className: 'at-report-label' }, translate(t, 'reportDeliverables')),
+            h('ul', { className: 'at-report-list' }, deliverables.map((item, index) => h('li', { key: index }, item))),
+          ) : null,
+          risks.length ? h('div', { className: 'at-report-section' },
+            h('h4', { className: 'at-report-label at-report-label-risk' }, translate(t, 'reportRisks')),
+            h('ul', { className: 'at-report-list' }, risks.map((item, index) => h('li', { key: index }, item))),
+          ) : null,
+          updatedAt ? h('p', { className: 'at-report-updated' }, `${translate(t, 'updated')} ${formatTime(updatedAt, locale, t)}`) : null,
+        ) : h('p', { className: 'at-hint at-report-empty' }, translate(t, emptyKey)),
+      );
+    }
+
+    function ManualIntervention({ t, hintKey, kind, children }) {
+      return h('details', { className: 'at-panel at-manual-intervention', 'data-manual-intervention': kind },
+        h('summary', null, translate(t, 'manualIntervention')),
+        h('div', { className: 'at-manual-intervention-body' },
+          h('p', { className: 'at-hint at-manual-intervention-hint' }, translate(t, hintKey)),
+          children,
+        ),
+      );
     }
 
     function Notice({ notice, onDismiss, dismissLabel }) {
@@ -6676,7 +6792,7 @@ window.__ModuleLoader__.load({
             ),
             h(Field, { id: 'at-task-assignee', label: translate(t, 'assignee'), optional: translate(t, 'optional') },
               h('select', { id: 'at-task-assignee', name: 'assigneeMemberId', className: 'at-select', disabled: pending, defaultValue: '' },
-                h('option', { value: '' }, translate(t, 'unassigned')),
+                h('option', { value: '' }, translate(t, 'assigneeLeadManaged')),
                 (project.members || []).map(member => h('option', { key: member.id, value: member.id }, member.name)),
               ),
             ),
@@ -6793,7 +6909,7 @@ window.__ModuleLoader__.load({
       const done = criteria.filter(item => item && item.done).length;
       const dependencies = Array.isArray(task.dependsOn) ? task.dependsOn : [];
       const assignee = task.ownerName || task.assigneeName || task.assigneeMemberName
-        || (typeof task.assignee === 'string' ? task.assignee : translate(t, 'unassigned'));
+        || (typeof task.assignee === 'string' ? task.assignee : translate(t, 'assigneeLeadManaged'));
       const routeSummary = modelRouteSummary(t, task.modelRoute);
       return h('article', { className: 'at-task-card' },
         h('button', {
@@ -6950,7 +7066,7 @@ window.__ModuleLoader__.load({
       const done = criteria.filter(item => item && item.done).length;
       const acceptancePercent = criteria.length ? Math.round((done / criteria.length) * 100) : 0;
       const assignee = task.ownerName || task.assigneeName || task.assigneeMemberName
-        || (typeof task.assignee === 'string' ? task.assignee : translate(t, 'unassigned'));
+        || (typeof task.assignee === 'string' ? task.assignee : translate(t, 'assigneeLeadManaged'));
       const blocked = task.status === 'blocked';
       const metaItem = (key, label, value) => h('span', { className: 'at-timeline-meta-item', key },
         h('span', null, label),
@@ -7232,6 +7348,10 @@ window.__ModuleLoader__.load({
               busy: busy === `openDshProject:${project.id}`,
               disabled: Boolean(busy) && busy !== `openDshProject:${project.id}`,
             }, busy === `openDshProject:${project.id}` ? translate(t, 'importOpeningDshProject') : translate(t, 'importOpenDshProject')) : null,
+          ),
+        ),
+        h(ManualIntervention, { t, hintKey: 'manualProjectHint', kind: 'project' },
+          h('div', { className: 'at-manual-actions' },
             h(Button, { icon: 'plus', onClick: onCreateTask, disabled: Boolean(busy) }, translate(t, 'newTask')),
           ),
         ),
@@ -7260,6 +7380,7 @@ window.__ModuleLoader__.load({
           tabIndex: 0,
         },
           tab.id === 'overview' ? h(React.Fragment, null,
+            h(ProjectReportCard, { project, t, locale, hasTasks: counts.total > 0 }),
             h('section', { className: 'at-panel at-project-stats', 'aria-labelledby': projectStatsTitleId },
               h('h3', { className: 'at-panel-title', id: projectStatsTitleId }, translate(t, 'projectStats')),
               h('div', { className: 'at-stats' }, statCards.map(([label, value]) => h(StatCard, { key: label, label, value }))),
@@ -7368,7 +7489,7 @@ window.__ModuleLoader__.load({
       const members = project && Array.isArray(project.members) ? project.members : [];
       const assigneeName = memberId => {
         const member = members.find(item => String(item.id) === String(memberId));
-        return member ? member.name : translate(t, 'unassigned');
+        return member ? member.name : translate(t, 'assigneeLeadManaged');
       };
       const criteria = Array.isArray(task.acceptance) ? task.acceptance : [];
       const dependencyTasks = (Array.isArray(task.dependsOn) ? task.dependsOn : [])
@@ -7421,7 +7542,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'at-detail-header' },
           h('div', { style: { minWidth: 0 } },
             h('p', { className: 'at-eyebrow' }, translate(t, 'taskDetails')),
-            h('h2', { className: 'at-detail-title' }, draft.title || task.title),
+            h('h2', { className: 'at-detail-title' }, task.title),
             h('div', { style: { display: 'flex', gap: '7px', marginTop: '9px', flexWrap: 'wrap' } },
               h(Badge, { tone: statusTone(task.status) }, statusLabel(t, task.status)),
               h(Badge, { tone: 'brand' }, taskTypeLabel(t, task.taskType)),
@@ -7430,28 +7551,7 @@ window.__ModuleLoader__.load({
               task.ownerName ? h(Badge, null, task.ownerName) : null,
             ),
           ),
-          h('div', { className: 'at-detail-actions' },
-            h(Button, {
-              variant: 'primary', busy: busy === `updateTask:${project.id}:${task.id}`, disabled: pending || !dirty,
-              onClick: () => act('updateTask', {
-                projectId: project.id,
-                taskId: task.id,
-                expectedRevision: baseRevision,
-                ...draft,
-                taskType: normalizeTaskType(draft.taskType),
-                writeScopes: draft.writeScopes.split(/\r?\n/).map(value => value.trim()).filter(Boolean),
-              }),
-            }, busy === `updateTask:${project.id}:${task.id}` ? translate(t, 'saving') : translate(t, 'save')),
-          ),
         ),
-        conflict ? h('div', { className: 'at-conflict', role: 'alert' },
-          h('div', null,
-            h('p', { className: 'at-conflict-title' }, translate(t, 'draftConflictTitle')),
-            h('p', { className: 'at-conflict-body' }, translate(t, 'draftConflictBody')),
-          ),
-          h(Button, { onClick: loadLatest, disabled: Boolean(busy) }, translate(t, 'loadLatest')),
-        ) : null,
-        dirty ? h('p', { className: 'at-hint', style: { margin: '-4px 0 14px' } }, translate(t, 'saveBeforeDispatch')) : null,
         taskSession ? h('section', { className: 'at-panel at-task-session', 'aria-label': translate(t, 'taskSessionLabel', { title: taskSessionTitle }) },
           h('div', { className: 'at-task-session-copy' },
             h('p', { className: 'at-task-session-title' }, translate(t, 'taskSessionLabel', { title: taskSessionTitle })),
@@ -7463,6 +7563,116 @@ window.__ModuleLoader__.load({
             disabled: Boolean(busy) && busy !== taskSessionBusyKey,
           }, busy === taskSessionBusyKey ? translate(t, 'openingTaskSession') : translate(t, 'openTaskSession')) : null,
         ) : null,
+        h(ManualIntervention, { t, hintKey: 'manualTaskHint', kind: 'task' },
+          conflict ? h('div', { className: 'at-conflict', role: 'alert' },
+            h('div', null,
+              h('p', { className: 'at-conflict-title' }, translate(t, 'draftConflictTitle')),
+              h('p', { className: 'at-conflict-body' }, translate(t, 'draftConflictBody')),
+            ),
+            h(Button, { onClick: loadLatest, disabled: Boolean(busy) }, translate(t, 'loadLatest')),
+          ) : null,
+          dirty ? h('p', { className: 'at-hint' }, translate(t, 'saveBeforeDispatch')) : null,
+          h('section', { className: 'at-manual-section' },
+            h('h3', { className: 'at-manual-section-title' }, translate(t, 'edit')),
+            h('div', { className: 'at-form-grid' },
+              h(Field, {
+                id: 'at-edit-task-type', label: translate(t, 'taskType'), full: true,
+                hint: isMediaTaskType(draft.taskType) ? translate(t, 'taskTypeMediaHint') : undefined,
+              },
+                h('select', {
+                  id: 'at-edit-task-type', className: 'at-select', value: draft.taskType, disabled: pending,
+                  onChange: event => update('taskType', normalizeTaskType(event.target.value)),
+                },
+                  TASK_TYPES.map(type => h('option', { key: type, value: type }, taskTypeLabel(t, type))),
+                ),
+              ),
+              h(Field, { id: 'at-edit-priority', label: translate(t, 'priority'), full: true },
+                h('select', { id: 'at-edit-priority', className: 'at-select', value: draft.priority, disabled: pending, onChange: event => update('priority', event.target.value) },
+                  PRIORITIES.map(priority => h('option', { key: priority, value: priority }, priorityLabel(t, priority))),
+                ),
+              ),
+              h(Field, { id: 'at-edit-assignee', label: translate(t, 'assignee'), full: true },
+                h('select', { id: 'at-edit-assignee', className: 'at-select', value: draft.assigneeMemberId, disabled: pending, onChange: event => update('assigneeMemberId', event.target.value) },
+                  h('option', { value: '' }, translate(t, 'assigneeLeadManaged')),
+                  members.map(member => h('option', { key: member.id, value: member.id }, member.name)),
+                ),
+              ),
+              h(Field, { id: 'at-edit-write-scopes', label: translate(t, 'writeScopes'), hint: translate(t, 'writeScopesHint'), optional: translate(t, 'optional'), full: true },
+                h('textarea', {
+                  id: 'at-edit-write-scopes', className: 'at-textarea', value: draft.writeScopes, disabled: pending,
+                  onChange: event => update('writeScopes', event.target.value),
+                  placeholder: translate(t, 'writeScopesPlaceholder'), spellCheck: false,
+                }),
+              ),
+            ),
+            h('div', { className: 'at-form-actions' },
+              h(Button, {
+                variant: 'primary', busy: busy === `updateTask:${project.id}:${task.id}`, disabled: pending || !dirty,
+                onClick: () => act('updateTask', {
+                  projectId: project.id,
+                  taskId: task.id,
+                  expectedRevision: baseRevision,
+                  ...draft,
+                  taskType: normalizeTaskType(draft.taskType),
+                  writeScopes: draft.writeScopes.split(/\r?\n/).map(value => value.trim()).filter(Boolean),
+                }),
+              }, busy === `updateTask:${project.id}:${task.id}` ? translate(t, 'saving') : translate(t, 'save')),
+              task.status === 'ready' && !dirty ? h(Button, {
+                icon: 'play', busy: busy === `dispatchTask:${project.id}:${task.id}`, disabled: pending,
+                onClick: () => act('dispatchTask', { projectId: project.id, taskId: task.id, expectedRevision: task.revision }),
+              }, busy === `dispatchTask:${project.id}:${task.id}` ? translate(t, 'dispatching') : translate(t, 'dispatch')) : null,
+            ),
+          ),
+          task.status === 'in_progress' ? h('section', { className: 'at-manual-section' },
+            h('h3', { className: 'at-manual-section-title' }, translate(t, 'submit')),
+            h('p', { className: 'at-hint' }, translate(t, 'criteriaSelection')),
+            criteria.length ? h('div', { className: 'at-checklist', style: { marginTop: '10px' } }, criteria.map((criterion, index) => h('label', {
+              key: criterion.id || index,
+              className: `at-check-item${criterion.done ? ' at-check-item-done' : ''}`,
+            },
+              h('input', {
+                type: 'checkbox', checked: criterion.done || selected.has(criterion.id), disabled: pending,
+                onChange: () => toggleCriterion(criterion.id),
+              }),
+              h('span', null, criterion.text),
+            ))) : null,
+            h(FormError, { message: reviewError, id: 'at-submit-error' }),
+            h('div', { className: 'at-field', style: { marginTop: '10px' } },
+              h('label', { className: 'at-label', htmlFor: 'at-submit-evidence' }, translate(t, 'submitEvidence')),
+              h('textarea', {
+                id: 'at-submit-evidence', className: 'at-textarea', value: evidence, disabled: pending,
+                onChange: event => setEvidence(event.target.value), placeholder: translate(t, 'evidencePlaceholder'),
+                'aria-describedby': reviewError ? 'at-submit-error' : undefined,
+                'aria-invalid': reviewError ? true : undefined,
+              }),
+            ),
+            h('div', { className: 'at-form-actions' },
+              h(Button, {
+                variant: 'primary', busy: busy === `submitTask:${project.id}:${task.id}`, disabled: pending || dirty, onClick: submitForReview,
+              }, busy === `submitTask:${project.id}:${task.id}` ? translate(t, 'submitting') : translate(t, 'submit')),
+            ),
+          ) : null,
+          task.status === 'review' && task.reviewStatus === 'pending' ? h('section', { className: 'at-manual-section' },
+            h('h3', { className: 'at-manual-section-title' }, translate(t, 'reviewStatus')),
+            h('div', { className: 'at-field' },
+              h('label', { className: 'at-label', htmlFor: 'at-review-feedback' }, translate(t, 'feedback')),
+              h('textarea', {
+                id: 'at-review-feedback', className: 'at-textarea', value: feedback, disabled: pending,
+                onChange: event => setFeedback(event.target.value), placeholder: translate(t, 'feedbackPlaceholder'),
+              }),
+            ),
+            h('div', { className: 'at-form-actions' },
+              h(Button, {
+                variant: 'danger', busy: busy === `reviewTask:${project.id}:${task.id}:return`, disabled: pending || dirty,
+                onClick: () => act('reviewTask', { projectId: project.id, taskId: task.id, expectedRevision: task.revision, decision: 'return', ...(feedback.trim() ? { feedback: feedback.trim() } : {}) }),
+              }, busy === `reviewTask:${project.id}:${task.id}:return` ? translate(t, 'returning') : translate(t, 'return')),
+              h(Button, {
+                variant: 'primary', busy: busy === `reviewTask:${project.id}:${task.id}:approve`, disabled: pending || dirty,
+                onClick: () => act('reviewTask', { projectId: project.id, taskId: task.id, expectedRevision: task.revision, decision: 'approve', ...(feedback.trim() ? { feedback: feedback.trim() } : {}) }),
+              }, busy === `reviewTask:${project.id}:${task.id}:approve` ? translate(t, 'approving') : translate(t, 'approve')),
+            ),
+          ) : null,
+        ),
         h('div', { className: 'at-detail-grid' },
           h('div', null,
             h('section', { className: 'at-panel' },
@@ -7471,34 +7681,16 @@ window.__ModuleLoader__.load({
             ),
             h('section', { className: 'at-panel' },
               h('h3', { className: 'at-panel-title' }, translate(t, 'acceptance')),
-              criteria.length ? h('div', { className: 'at-checklist' }, criteria.map((criterion, index) => h('label', {
+              criteria.length ? h('ul', { className: 'at-checklist at-checklist-readonly' }, criteria.map((criterion, index) => h('li', {
                 key: criterion.id || index,
                 className: `at-check-item${criterion.done ? ' at-check-item-done' : ''}`,
               },
-                h('input', {
-                  type: 'checkbox', checked: criterion.done || selected.has(criterion.id), disabled: pending,
-                  onChange: () => toggleCriterion(criterion.id),
-                }),
+                h('span', {
+                  className: `at-criterion-marker${criterion.done ? ' at-criterion-marker-done' : ''}`,
+                  'aria-label': translate(t, criterion.done ? 'criterionDone' : 'criterionPending'),
+                }, criterion.done ? '✓' : '○'),
                 h('span', null, criterion.text),
               ))) : h('p', { className: 'at-hint' }, translate(t, 'acceptanceEmpty')),
-              task.status === 'in_progress' ? h(React.Fragment, null,
-                h('p', { className: 'at-hint', style: { marginTop: '12px' } }, translate(t, 'criteriaSelection')),
-                h(FormError, { message: reviewError, id: 'at-submit-error' }),
-                h('div', { className: 'at-field', style: { marginTop: '10px' } },
-                  h('label', { className: 'at-label', htmlFor: 'at-submit-evidence' }, translate(t, 'submitEvidence')),
-                  h('textarea', {
-                    id: 'at-submit-evidence', className: 'at-textarea', value: evidence, disabled: pending,
-                    onChange: event => setEvidence(event.target.value), placeholder: translate(t, 'evidencePlaceholder'),
-                    'aria-describedby': reviewError ? 'at-submit-error' : undefined,
-                    'aria-invalid': reviewError ? true : undefined,
-                  }),
-                ),
-                h('div', { className: 'at-form-actions' },
-                  h(Button, {
-                    variant: 'primary', busy: busy === `submitTask:${project.id}:${task.id}`, disabled: pending || dirty, onClick: submitForReview,
-                  }, busy === `submitTask:${project.id}:${task.id}` ? translate(t, 'submitting') : translate(t, 'submit')),
-                ),
-              ) : null,
             ),
             h('section', { className: 'at-panel' },
               h('h3', { className: 'at-panel-title' }, translate(t, 'evidence')),
@@ -7513,72 +7705,33 @@ window.__ModuleLoader__.load({
             h('section', { className: 'at-panel' },
               h('h3', { className: 'at-panel-title' }, translate(t, 'feedback')),
               task.feedback ? h('div', { className: 'at-feedback' }, task.feedback) : h('p', { className: 'at-hint' }, translate(t, 'noFeedback')),
-              task.status === 'review' && task.reviewStatus === 'pending' ? h(React.Fragment, null,
-                h('div', { className: 'at-field', style: { marginTop: '12px' } },
-                  h('label', { className: 'at-label', htmlFor: 'at-review-feedback' }, translate(t, 'feedback')),
-                  h('textarea', {
-                    id: 'at-review-feedback', className: 'at-textarea', value: feedback, disabled: pending,
-                    onChange: event => setFeedback(event.target.value), placeholder: translate(t, 'feedbackPlaceholder'),
-                  }),
-                ),
-                h('div', { className: 'at-form-actions' },
-                  h(Button, {
-                    variant: 'danger', busy: busy === `reviewTask:${project.id}:${task.id}:return`, disabled: pending || dirty,
-                    onClick: () => act('reviewTask', { projectId: project.id, taskId: task.id, expectedRevision: task.revision, decision: 'return', ...(feedback.trim() ? { feedback: feedback.trim() } : {}) }),
-                  }, busy === `reviewTask:${project.id}:${task.id}:return` ? translate(t, 'returning') : translate(t, 'return')),
-                  h(Button, {
-                    variant: 'primary', busy: busy === `reviewTask:${project.id}:${task.id}:approve`, disabled: pending || dirty,
-                    onClick: () => act('reviewTask', { projectId: project.id, taskId: task.id, expectedRevision: task.revision, decision: 'approve', ...(feedback.trim() ? { feedback: feedback.trim() } : {}) }),
-                  }, busy === `reviewTask:${project.id}:${task.id}:approve` ? translate(t, 'approving') : translate(t, 'approve')),
-                ),
-              ) : null,
             ),
           ),
           h('div', null,
             h('section', { className: 'at-panel' },
-              h('h3', { className: 'at-panel-title' }, translate(t, 'status')),
+              h('h3', { className: 'at-panel-title' }, translate(t, 'taskAttributes')),
               h('div', { className: 'at-form-grid' },
                 h('div', { className: 'at-field at-field-full' },
                   h('span', { className: 'at-label' }, translate(t, 'status')),
                   h(Badge, { tone: statusTone(task.status) }, statusLabel(t, task.status)),
                 ),
-                h(Field, {
-                  id: 'at-edit-task-type', label: translate(t, 'taskType'), full: true,
-                  hint: isMediaTaskType(draft.taskType) ? translate(t, 'taskTypeMediaHint') : undefined,
-                },
-                  h('select', {
-                    id: 'at-edit-task-type', className: 'at-select', value: draft.taskType, disabled: pending,
-                    onChange: event => update('taskType', normalizeTaskType(event.target.value)),
-                  },
-                    TASK_TYPES.map(type => h('option', { key: type, value: type }, taskTypeLabel(t, type))),
-                  ),
+                h('div', { className: 'at-field at-field-full' },
+                  h('span', { className: 'at-label' }, translate(t, 'taskType')),
+                  h(Badge, { tone: 'brand' }, taskTypeLabel(t, task.taskType)),
                 ),
-                h(Field, { id: 'at-edit-priority', label: translate(t, 'priority'), full: true },
-                  h('select', { id: 'at-edit-priority', className: 'at-select', value: draft.priority, disabled: pending, onChange: event => update('priority', event.target.value) },
-                    PRIORITIES.map(priority => h('option', { key: priority, value: priority }, priorityLabel(t, priority))),
-                  ),
+                h('div', { className: 'at-field at-field-full' },
+                  h('span', { className: 'at-label' }, translate(t, 'priority')),
+                  h(Badge, { tone: priorityTone(task.priority) }, priorityLabel(t, task.priority)),
                 ),
-                h(Field, { id: 'at-edit-assignee', label: translate(t, 'assignee'), full: true },
-                  h('select', { id: 'at-edit-assignee', className: 'at-select', value: draft.assigneeMemberId, disabled: pending, onChange: event => update('assigneeMemberId', event.target.value) },
-                    h('option', { value: '' }, translate(t, 'unassigned')),
-                    members.map(member => h('option', { key: member.id, value: member.id }, member.name)),
-                  ),
+                h('div', { className: 'at-field at-field-full' },
+                  h('span', { className: 'at-label' }, translate(t, 'assignee')),
+                  h('span', { className: 'at-readonly-value' }, assigneeName(task.assigneeMemberId)),
                 ),
-                h(Field, { id: 'at-edit-write-scopes', label: translate(t, 'writeScopes'), hint: translate(t, 'writeScopesHint'), optional: translate(t, 'optional'), full: true },
-                  h('textarea', {
-                    id: 'at-edit-write-scopes', className: 'at-textarea', value: draft.writeScopes, disabled: pending,
-                    onChange: event => update('writeScopes', event.target.value),
-                    placeholder: translate(t, 'writeScopesPlaceholder'), spellCheck: false,
-                  }),
+                h('div', { className: 'at-field at-field-full' },
+                  h('span', { className: 'at-label' }, translate(t, 'writeScopes')),
+                  h('p', { className: 'at-description' }, Array.isArray(task.writeScopes) && task.writeScopes.length ? task.writeScopes.join('\n') : '—'),
                 ),
               ),
-              dirty ? h('p', { className: 'at-hint', style: { marginTop: '10px' } }, translate(t, 'saveBeforeDispatch')) : null,
-              task.status === 'ready' && !dirty ? h('div', { className: 'at-form-actions' },
-                h(Button, {
-                  icon: 'play', variant: 'primary', busy: busy === `dispatchTask:${project.id}:${task.id}`, disabled: pending,
-                  onClick: () => act('dispatchTask', { projectId: project.id, taskId: task.id, expectedRevision: task.revision }),
-                }, busy === `dispatchTask:${project.id}:${task.id}` ? translate(t, 'dispatching') : translate(t, 'dispatch')),
-              ) : null,
             ),
             h(ModelRoutePanel, { task, t }),
             h('section', { className: 'at-panel' },

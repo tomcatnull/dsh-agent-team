@@ -55,7 +55,7 @@ function agencyCatalog() {
   }
 }
 
-test('registers the authenticated exact route and all seventeen JSON tools', async t => {
+test('registers the authenticated exact route and all eighteen JSON tools', async t => {
   const ctx = new FakeContext()
   await apply(ctx, {})
   t.after(() => ctx.dispose())
@@ -79,6 +79,7 @@ test('registers the authenticated exact route and all seventeen JSON tools', asy
     'team_review_task',
     'team_save_custom_expert',
     'team_save_team',
+    'team_submit_project_report',
     'team_submit_task',
     'team_update_task',
   ])
@@ -109,6 +110,21 @@ test('registers the authenticated exact route and all seventeen JSON tools', asy
   }
   assert.equal(byName.get('team_update_task').parameters.acceptance.type, 'array')
   assert.equal(byName.get('team_update_task').parameters.acceptance.items.type, 'string')
+  assert.deepEqual(byName.get('team_update_task').parameters.action.enum, [
+    'claim',
+    'release',
+    'edit',
+    'set_dependencies',
+    'complete',
+    'reopen',
+    'reassign',
+    'delete',
+  ])
+  const report = byName.get('team_submit_project_report').parameters
+  assert.deepEqual(report.outcome.enum, ['completed', 'needs_changes', 'blocked'])
+  assert.equal(report.summary.required, true)
+  assert.deepEqual(report.deliverables.items, { type: 'string' })
+  assert.deepEqual(report.risks.items, { type: 'string' })
 })
 
 test('serves GET state and returns the created project object from POST', async t => {
@@ -162,6 +178,86 @@ test('serves GET state and returns the created project object from POST', async 
   assert.equal(startedBody.ok, true)
   assert.equal(startedBody.data.lead.sessionId, startedBody.data.project.lead.sessionId)
   assert.equal(startedBody.data.started, true)
+})
+
+test('submits project reports through HTTP and preserves manual task updates', async t => {
+  const ctx = new FakeContext()
+  await apply(ctx, {})
+  t.after(() => ctx.dispose())
+  const handler = ctx.routes[0].handler
+  const post = async (action, payload = {}) => {
+    const response = mockResponse()
+    await handler(request('POST', { body: { action, payload } }), response.res, {})
+    return { status: response.state.status, body: JSON.parse(response.state.body) }
+  }
+
+  const created = await post('createProject', {
+    name: 'HTTP report project',
+    goal: 'Deliver a verified report',
+    directory: process.cwd(),
+  })
+  assert.equal(created.status, 200)
+  const projectId = created.body.data.id
+  assert.equal((await post('startLead', { projectId })).status, 200)
+
+  const task = await post('createTask', {
+    projectId,
+    title: 'Manual task remains editable',
+    acceptance: ['Manual edit is preserved'],
+  })
+  assert.equal(task.status, 200)
+  const edited = await post('updateTask', {
+    projectId,
+    taskId: task.body.data.task.id,
+    expectedRevision: task.body.data.task.revision,
+    action: 'edit',
+    title: 'Manually edited task',
+  })
+  assert.equal(edited.status, 200)
+  assert.equal(edited.body.data.task.title, 'Manually edited task')
+
+  const rejected = await post('submitProjectReport', {
+    projectId,
+    outcome: 'completed',
+    summary: '任务尚未完成，不能提交完成报告。',
+    deliverables: [],
+    risks: [],
+  })
+  assert.equal(rejected.status, 409)
+  assert.equal(rejected.body.error.code, 'PROJECT_TASKS_NOT_COMPLETED')
+
+  const claimed = await post('updateTask', {
+    projectId,
+    taskId: edited.body.data.task.id,
+    expectedRevision: edited.body.data.task.revision,
+    action: 'claim',
+  })
+  assert.equal(claimed.status, 200)
+  const completed = await post('updateTask', {
+    projectId,
+    taskId: edited.body.data.task.id,
+    expectedRevision: claimed.body.data.task.revision,
+    action: 'complete',
+  })
+  assert.equal(completed.status, 200)
+  assert.equal(completed.body.data.task.status, 'done')
+
+  const submitted = await post('submitProjectReport', {
+    projectId,
+    outcome: 'completed',
+    summary: '已完成手动任务编辑并验证报告接口。',
+    deliverables: ['可编辑任务', '中文交付报告'],
+    risks: [],
+  })
+  assert.equal(submitted.status, 200)
+  assert.equal(submitted.body.data.project.status, 'completed')
+  assert.equal(submitted.body.data.project.report.outcome, 'completed')
+  assert.deepEqual(submitted.body.data.project.report.deliverables, ['可编辑任务', '中文交付报告'])
+
+  const state = mockResponse()
+  await handler(request('GET'), state.res, {})
+  const stored = JSON.parse(state.state.body).data.projects.find(project => project.id === projectId)
+  assert.deepEqual(stored.report, submitted.body.data.project.report)
 })
 
 test('exposes workspace import candidates, inspection, and partial import through HTTP', async t => {
@@ -257,7 +353,7 @@ test('keeps bundled experts when Agency is unavailable and preserves explicit im
   t.after(() => ctx.dispose())
   await settle()
   assert.equal(ctx.routes.length, 1)
-  assert.equal(ctx.toolDefinitions.length, 17)
+  assert.equal(ctx.toolDefinitions.length, 18)
   assert.deepEqual(warnings, [])
 
   const state = mockResponse()
