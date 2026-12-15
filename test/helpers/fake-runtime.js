@@ -465,7 +465,8 @@ export class FakeContext {
     this.sessions = new Map()
     this.services = new Map()
     this.agentCalls = { create: [], resume: [] }
-    this.sessionControllerCalls = { create: [], resolveAgent: [] }
+    this.sessionControllerCalls = { create: [], resolveAgent: [], rename: [] }
+    this.sessionTitles = new Map()
     this.logger = { error() {}, warn() {} }
     this.agents = {
       get: id => this.agentMap.get(id),
@@ -608,6 +609,13 @@ export class FakeContext {
         return agent === undefined
           ? { error: fakeError('session/not-found', `session "${sessionId}" has no live agent`) }
           : { agent }
+      },
+      rename: async request => {
+        this.sessionControllerCalls.rename.push(request)
+        this.sessionTitles.set(request.sessionId, request.title)
+        const session = this.sessions.get(request.sessionId)
+        if (session !== undefined) session.title = request.title
+        return { title: request.title, seq: (session?.seq ?? 0) + 1 }
       },
     })
   }

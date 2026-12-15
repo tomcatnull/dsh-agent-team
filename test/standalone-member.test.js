@@ -32,6 +32,8 @@ test('creates an attached standalone member session and returns only compact ide
     acceptance: ['Standalone result verified'],
     assigneeMemberId: member.id,
   })
+  assert.equal(created.task.workSessionId, null)
+  assert.equal(created.task.workSessionTitle, null)
   const dispatched = await host.dispatchTask({ projectId: project.id, taskId: created.task.id, expectedRevision: created.task.revision })
   const options = ctx.agentCalls.create.at(-1)
   assert.deepEqual(options.meta, { cwd: project.directory })
@@ -47,6 +49,14 @@ test('creates an attached standalone member session and returns only compact ide
   assert.equal(ctx.subagents.rootOf(proxy), ctx.agents.get(project.lead.sessionId))
   assert.equal(ctx.subagents.rootOf(ctx.agents.get(dispatched.sessionId)), ctx.agents.get(dispatched.sessionId))
   assert.equal(dispatched.task.assigneeSessionId, dispatched.teamOwnerSessionId)
+  assert.equal(dispatched.task.workSessionId, dispatched.sessionId)
+  assert.equal(dispatched.task.workSessionTitle, '【团队任务】Worker的Standalone work')
+  assert.equal(dispatched.workSessionId, dispatched.sessionId)
+  assert.equal(dispatched.workSessionTitle, dispatched.task.workSessionTitle)
+  assert.deepEqual(ctx.sessionControllerCalls.rename.at(-1), {
+    sessionId: dispatched.sessionId,
+    title: '【团队任务】Worker的Standalone work',
+  })
   assert.equal(ctx.subagents.activations.at(-1).activation.disposed, false)
   assert.doesNotMatch(ctx.subagents.activations.at(-1).spec.prompt[0].text, /成员人格仅进入独立会话/)
   await assert.rejects(ctx.agentTeams.updateTask(ctx.agents.get(project.lead.sessionId), {
@@ -64,25 +74,31 @@ test('creates an attached standalone member session and returns only compact ide
   const task = (await host.listState()).tasks.find(row => row.id === created.task.id)
   assert.equal(task.reviewStatus, 'pending')
   assert.equal(task.evidence.at(-1).value, 'Verified')
+  assert.equal(task.workSessionId, dispatched.sessionId)
+  assert.equal(task.workSessionTitle, dispatched.task.workSessionTitle)
 })
 
-test('reuses one standalone session per member and isolates different members', async t => {
+test('creates a distinct standalone session per task and isolates different members', async t => {
   const { ctx, host, project, member } = await setup(t)
-  const second = await host.addMember({ projectId: project.id, name: 'Second worker', role: 'member' })
+  const secondMember = await host.addMember({ projectId: project.id, name: 'Second worker', role: 'member' })
   const firstTask = await host.createTask({ projectId: project.id, title: 'First', acceptance: ['First done'], assigneeMemberId: member.id })
   const first = await host.dispatchTask({ projectId: project.id, taskId: firstTask.task.id, expectedRevision: firstTask.task.revision })
   await finish(ctx, host, first, firstTask.task.acceptance)
   const secondTask = await host.createTask({ projectId: project.id, title: 'Second', acceptance: ['Second done'], assigneeMemberId: member.id })
-  const reused = await host.dispatchTask({ projectId: project.id, taskId: secondTask.task.id, expectedRevision: secondTask.task.revision })
-  assert.equal(reused.sessionId, first.sessionId)
-  assert.equal(reused.teamOwnerSessionId, first.teamOwnerSessionId)
-  assert.equal(ctx.agentCalls.create.length, 1)
+  const second = await host.dispatchTask({ projectId: project.id, taskId: secondTask.task.id, expectedRevision: secondTask.task.revision })
+  assert.notEqual(second.sessionId, first.sessionId)
+  assert.equal(second.teamOwnerSessionId, first.teamOwnerSessionId)
+  assert.equal(ctx.agentCalls.create.length, 2)
   assert.equal(ctx.subagents.activations.length, 1)
-  const otherTask = await host.createTask({ projectId: project.id, title: 'Other', acceptance: ['Other done'], assigneeMemberId: second.member.id })
+  assert.equal(ctx.agents.get(first.sessionId).followups.length, 1)
+  assert.equal(second.task.workSessionTitle, '【团队任务】Worker的Second')
+  assert.notEqual(second.task.workSessionTitle, first.task.workSessionTitle)
+  assert.equal((await host.getProject(project.id)).members.find(row => row.id === member.id).sessionId, second.sessionId)
+  const otherTask = await host.createTask({ projectId: project.id, title: 'Other', acceptance: ['Other done'], assigneeMemberId: secondMember.member.id })
   const other = await host.dispatchTask({ projectId: project.id, taskId: otherTask.task.id, expectedRevision: otherTask.task.revision })
   assert.notEqual(other.sessionId, first.sessionId)
   assert.notEqual(other.teamOwnerSessionId, first.teamOwnerSessionId)
-  assert.equal(ctx.agentCalls.create.length, 2)
+  assert.equal(ctx.agentCalls.create.length, 3)
   assert.equal(ctx.subagents.activations.length, 2)
 })
 
@@ -102,7 +118,7 @@ test('replaces a legacy subagent reference with a fresh standalone session', asy
   assert.equal(ctx.agents.get(dispatched.sessionId).session.header.parentSession, undefined)
 })
 
-test('resumes a cold standalone session but replaces an archived one', async t => {
+test('creates a fresh standalone session instead of resuming a cold member session', async t => {
   const { ctx, host, project, member } = await setup(t)
   const coldId = 'cold-standalone-member'
   ctx.sessions.set(coldId, { id: coldId, header: { id: coldId, cwd: project.directory }, projection: { enabled: false, tasks: [] } })
@@ -111,17 +127,51 @@ test('resumes a cold standalone session but replaces an archived one', async t =
   })
   const created = await host.createTask({ projectId: project.id, title: 'Resume cold', acceptance: ['Resumed'], assigneeMemberId: member.id })
   const resumed = await host.dispatchTask({ projectId: project.id, taskId: created.task.id, expectedRevision: created.task.revision })
-  assert.equal(resumed.sessionId, coldId)
-  assert.equal(ctx.agentCalls.resume.at(-1).resumeSessionId, coldId)
+  assert.notEqual(resumed.sessionId, coldId)
+  assert.equal(ctx.agentCalls.resume.length, 0)
   await finish(ctx, host, resumed, created.task.acceptance)
 
-  ctx.disposeAgent(ctx.agents.get(coldId))
   ctx.get('workspaceRegistry').archivedSessionIds.push(coldId)
-  const next = await host.createTask({ projectId: project.id, title: 'Replace archived', acceptance: ['Fresh'], assigneeMemberId: member.id })
+  const next = await host.createTask({ projectId: project.id, title: 'Next task', acceptance: ['Fresh'], assigneeMemberId: member.id })
   const fresh = await host.dispatchTask({ projectId: project.id, taskId: next.task.id, expectedRevision: next.task.revision })
   assert.notEqual(fresh.sessionId, coldId)
+  assert.notEqual(fresh.sessionId, resumed.sessionId)
   assert.equal(fresh.teamOwnerSessionId, resumed.teamOwnerSessionId)
+  assert.equal(ctx.agentCalls.resume.length, 0)
+})
+
+test('resumes the original cold task session for rework', async t => {
+  const { ctx, host, project } = await setup(t)
+  const created = await host.createTask({
+    projectId: project.id,
+    title: 'Cold rework',
+    acceptance: ['Cold rework verified'],
+  })
+  const dispatched = await host.dispatchTask({ projectId: project.id, taskId: created.task.id, expectedRevision: created.task.revision })
+  await finish(ctx, host, dispatched, created.task.acceptance)
+  const oldAgent = ctx.agents.get(dispatched.sessionId)
+  ctx.disposeAgent(oldAgent)
+
+  const returned = await host.reviewTask({
+    projectId: project.id,
+    taskId: created.task.id,
+    expectedRevision: dispatched.task.revision,
+    decision: 'return',
+    feedback: '恢复原任务会话继续修改。',
+  })
+
+  assert.equal(returned.task.workSessionId, dispatched.sessionId)
   assert.equal(ctx.agentCalls.resume.length, 1)
+  assert.equal(ctx.agentCalls.resume[0].resumeSessionId, dispatched.sessionId)
+  const resumed = ctx.agents.get(dispatched.sessionId)
+  assert.notEqual(resumed, oldAgent)
+  assert.equal(resumed.followups.length, 1)
+  assert.match(resumed.followups[0].content[0].text, /恢复原任务会话继续修改/)
+  assert.deepEqual(ctx.sessionControllerCalls.rename.at(-1), {
+    sessionId: dispatched.sessionId,
+    title: '【团队任务】Worker的Cold rework',
+  })
+  await finish(ctx, host, { sessionId: resumed.id }, created.task.acceptance, 'Cold rework done')
 })
 
 test('manual return immediately schedules rework in the standalone work session', async t => {
@@ -153,6 +203,61 @@ test('manual return immediately schedules rework in the standalone work session'
   await settle()
   await host.store.idle()
   assert.equal((await host.listState()).tasks.find(task => task.id === created.task.id).reviewStatus, 'pending')
+})
+
+test('return reuses the task session even after the member starts another task', async t => {
+  const { ctx, host, project } = await setup(t)
+  const firstTask = await host.createTask({ projectId: project.id, title: 'First task', acceptance: ['First verified'] })
+  const first = await host.dispatchTask({ projectId: project.id, taskId: firstTask.task.id, expectedRevision: firstTask.task.revision })
+  await finish(ctx, host, first, firstTask.task.acceptance)
+  const secondTask = await host.createTask({ projectId: project.id, title: 'Second task', acceptance: ['Second verified'] })
+  const second = await host.dispatchTask({ projectId: project.id, taskId: secondTask.task.id, expectedRevision: secondTask.task.revision })
+  await finish(ctx, host, second, secondTask.task.acceptance)
+
+  const returned = await host.reviewTask({
+    projectId: project.id,
+    taskId: firstTask.task.id,
+    expectedRevision: first.task.revision,
+    decision: 'return',
+    feedback: '继续第一个任务。',
+  })
+
+  assert.equal(returned.task.workSessionId, first.sessionId)
+  assert.equal(ctx.agents.get(first.sessionId).followups.length, 2)
+  assert.equal(ctx.agents.get(second.sessionId).followups.length, 1)
+  assert.equal(ctx.agentCalls.create.length, 2)
+})
+
+test('continues dispatch when task session rename fails', async t => {
+  const { ctx, host, project } = await setup(t)
+  const warnings = []
+  ctx.logger.warn = message => warnings.push(message)
+  ctx.get('sessionController').rename = async () => { throw new Error('injected rename failure') }
+  const created = await host.createTask({ projectId: project.id, title: 'Rename failure', acceptance: ['Dispatch continues'] })
+
+  const dispatched = await host.dispatchTask({ projectId: project.id, taskId: created.task.id, expectedRevision: created.task.revision })
+
+  assert.equal(dispatched.task.status, 'in_progress')
+  assert.equal(dispatched.task.workSessionId, dispatched.sessionId)
+  assert.equal(dispatched.task.workSessionTitle, '【团队任务】Worker的Rename failure')
+  assert.equal(ctx.agents.get(dispatched.sessionId).followups.length, 1)
+  assert.ok(warnings.some(message => message.includes('failed to rename task session') && message.includes('injected rename failure')))
+  await finish(ctx, host, dispatched, created.task.acceptance)
+})
+
+test('warns and continues dispatch when session rename is unavailable', async t => {
+  const { ctx, host, project } = await setup(t)
+  const warnings = []
+  ctx.logger.warn = message => warnings.push(message)
+  delete ctx.get('sessionController').rename
+  const created = await host.createTask({ projectId: project.id, title: 'Unavailable rename', acceptance: ['Dispatch continues'] })
+
+  const dispatched = await host.dispatchTask({ projectId: project.id, taskId: created.task.id, expectedRevision: created.task.revision })
+
+  assert.equal(dispatched.task.status, 'in_progress')
+  assert.equal(dispatched.task.workSessionId, dispatched.sessionId)
+  assert.ok(warnings.some(message => message.includes('sessionController.rename is unavailable')))
+  await finish(ctx, host, dispatched, created.task.acceptance)
 })
 
 test('rejects intermediate JSON when the final assistant message is invalid', async t => {

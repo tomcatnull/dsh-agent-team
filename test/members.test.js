@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { TeamHost } from '../lib/host.js'
-import { isGenericExecutor, memberDocPath, selectExecutorReplacement } from '../lib/members.js'
+import { isGenericExecutor, memberDocPath, selectExecutorReplacement, taskSessionTitle } from '../lib/members.js'
 import { dispatchInstruction, initialLeadInstruction, leadSystemPrompt } from '../lib/prompt.js'
 import { MetadataStore } from '../lib/store.js'
 import { FakeContext } from './helpers/fake-runtime.js'
@@ -15,6 +15,22 @@ test('recognizes only the legacy identity-less generic executor', () => {
     assert.equal(isGenericExecutor({ ...generic, [field]: 'identified' }), false)
     assert.equal(isGenericExecutor({ ...generic, [field]: '' }), true)
   }
+})
+
+test('formats task session titles and collapses member and task whitespace', () => {
+  assert.equal(taskSessionTitle({ name: 'Worker' }, { subject: 'Implement feature' }), '【团队任务】Worker的Implement feature')
+  assert.equal(
+    taskSessionTitle({ name: '  前端\n 工程师  ' }, { subject: ' 实现\r\n 页面   交互 ' }),
+    '【团队任务】前端 工程师的实现 页面 交互',
+  )
+  assert.equal(taskSessionTitle({ name: '测试工程师' }, { subject: '回归验证' }), '【团队任务】测试工程师的回归验证')
+})
+
+test('truncates task session titles to 120 characters without splitting surrogate pairs', () => {
+  const title = taskSessionTitle({ name: '工程师' }, { subject: '🙂'.repeat(200) })
+  assert.equal([...title].length, 120)
+  assert.ok(title.startsWith('【团队任务】工程师的'))
+  assert.equal([...title].at(-1), '🙂')
 })
 
 test('builds stable sanitized document paths for lead, Agency, custom, and manual members', () => {

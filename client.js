@@ -164,9 +164,12 @@ window.__ModuleLoader__.load({
       backOverview: '返回总览',
       backProject: '返回项目',
       openLeadSession: '打开负责人会话',
-      openMemberSession: '打开成员会话',
-      openingMemberSession: '正在打开…',
-      memberSessionIndependent: '独立会话',
+      openMemberSession: '打开最近任务会话',
+      openingMemberSession: '正在打开最近任务会话…',
+      memberSessionIndependent: '最近任务会话',
+      openTaskSession: '打开任务会话',
+      openingTaskSession: '正在打开任务会话…',
+      taskSessionOpened: '任务会话已打开。',
       startLead: '启动负责人',
       starting: '正在启动…',
       noLead: '尚未启动负责人',
@@ -422,6 +425,7 @@ window.__ModuleLoader__.load({
       draftConflictBody: '本地修改基于旧版本，不能自动保存。请加载最新任务并丢弃本地修改，或先复制需要保留的内容。',
       loadLatest: '加载最新并丢弃本地修改',
       taskDetails: '任务详情',
+      taskSessionLabel: '任务会话：{title}',
       projectDetails: '项目详情',
       projectStats: '项目统计',
       projectTabsLabel: '项目视图',
@@ -451,7 +455,8 @@ window.__ModuleLoader__.load({
       error_invalid: '服务返回了无法识别的响应。',
       error_business: '操作失败：{message}',
       error_openSession: '无法打开负责人会话，请从侧栏重新选择该会话。',
-      error_openMemberSession: '无法打开成员会话，请从侧栏重新选择该会话。',
+      error_openMemberSession: '无法打开最近任务会话，请从侧栏重新选择该会话。',
+      error_openTaskSession: '无法打开任务会话，请从侧栏重新选择该会话。',
       error_required: '请填写所有必填项。',
       error_noProject: '找不到对应项目，请返回总览重试。',
       error_general: '操作未能完成，请稍后重试。',
@@ -744,9 +749,12 @@ window.__ModuleLoader__.load({
       backOverview: 'Back to overview',
       backProject: 'Back to project',
       openLeadSession: 'Open lead session',
-      openMemberSession: 'Open member session',
-      openingMemberSession: 'Opening…',
-      memberSessionIndependent: 'Independent session',
+      openMemberSession: 'Open latest task session',
+      openingMemberSession: 'Opening latest task session…',
+      memberSessionIndependent: 'Latest task session',
+      openTaskSession: 'Open task session',
+      openingTaskSession: 'Opening task session…',
+      taskSessionOpened: 'Task session opened.',
       startLead: 'Start lead',
       starting: 'Starting…',
       noLead: 'The lead has not been started',
@@ -1002,6 +1010,7 @@ window.__ModuleLoader__.load({
       draftConflictBody: 'Your edits are based on an older version and cannot be saved automatically. Load the latest task and discard local edits, or copy anything you need first.',
       loadLatest: 'Load latest and discard local edits',
       taskDetails: 'Task details',
+      taskSessionLabel: 'Task session: {title}',
       projectDetails: 'Project details',
       projectStats: 'Project statistics',
       projectTabsLabel: 'Project views',
@@ -1031,7 +1040,8 @@ window.__ModuleLoader__.load({
       error_invalid: 'The service returned an unrecognized response.',
       error_business: 'Action failed: {message}',
       error_openSession: 'Could not open the lead session. Select it again from the sidebar.',
-      error_openMemberSession: 'Could not open the member session. Select it again from the sidebar.',
+      error_openMemberSession: 'Could not open the latest task session. Select it again from the sidebar.',
+      error_openTaskSession: 'Could not open the task session. Select it again from the sidebar.',
       error_required: 'Please complete all required fields.',
       error_noProject: 'The project could not be found. Return to the overview and retry.',
       error_general: 'The action could not be completed. Please try again later.',
@@ -1363,6 +1373,10 @@ window.__ModuleLoader__.load({
 .at-detail-title{margin:0;font-size:clamp(21px,3vw,28px);font-weight:650;overflow-wrap:anywhere}
 .at-detail-badges{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
 .at-detail-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;flex-shrink:0}
+.at-task-session{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.at-task-session-copy{flex:1 1 280px;min-width:0}
+.at-task-session-title{margin:0;color:var(--dsw-alias-label-primary);font-weight:600;overflow-wrap:anywhere}
+.at-task-session .at-button{flex-shrink:0}
 .at-panel{padding:18px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1)}
 .at-panel+.at-panel{margin-top:14px}
 .at-panel-title{margin:0 0 12px;font-size:14px;font-weight:650}
@@ -1820,6 +1834,7 @@ window.__ModuleLoader__.load({
 @media(max-width:680px){.at-dialog.at-team-preview{width:100vw;max-width:none;height:100dvh;max-height:100dvh;border:0;border-radius:0}.at-team-preview-backdrop{padding:0;align-items:stretch;justify-content:stretch}.at-team-card-members,.at-team-preview-details{grid-template-columns:minmax(0,1fr)}.at-team-preview-summary-row{grid-template-columns:minmax(0,1fr);gap:3px}.at-team-preview-member-head{align-items:flex-start;flex-direction:column}.at-team-preview-member-badges{justify-content:flex-start}.at-team-preview-footer .at-form-actions{width:100%}.at-team-preview-footer .at-button{flex:1 1 auto}}
 @keyframes at-sheet-in{from{transform:translateY(16px);opacity:0}to{transform:translateY(0);opacity:1}}
 @media(max-width:680px){.at-detail-header{flex-direction:column}.at-detail-header .at-detail-actions{justify-content:flex-start}.at-project-summary{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:680px){.at-task-session{align-items:flex-start;flex-direction:column}.at-task-session .at-button{width:100%}}
 `;
 
     function safeService(ctx, name) {
@@ -2711,6 +2726,21 @@ window.__ModuleLoader__.load({
         }
       };
 
+      const openTaskSession = async task => {
+        const actionT = requestTranslate();
+        const sessionId = taskSessionId(task);
+        const workspace = resolveUiWorkspace(ctx);
+        if (!sessionId || !workspace || typeof workspace.openSession !== 'function') {
+          throw new Error(translate(actionT, 'error_openTaskSession'));
+        }
+        try {
+          const result = workspace.openSession(sessionId);
+          if (result && typeof result.then === 'function') await result;
+        } catch (error) {
+          throw new Error(translate(actionT, 'error_openTaskSession'));
+        }
+      };
+
       const onVisibilityChange = () => {
         if (document.visibilityState === 'hidden') {
           syncTimer();
@@ -2800,6 +2830,7 @@ window.__ModuleLoader__.load({
         openSettings,
         openLeadSession,
         openMemberSession,
+        openTaskSession,
         takeIntent,
         dispose,
       };
@@ -3186,6 +3217,12 @@ window.__ModuleLoader__.load({
     function memberSessionId(member) {
       return member && typeof member.sessionId === 'string' && member.sessionId.trim()
         ? member.sessionId.trim()
+        : '';
+    }
+
+    function taskSessionId(task) {
+      return task && typeof task.workSessionId === 'string' && task.workSessionId.trim()
+        ? task.workSessionId.trim()
         : '';
     }
 
@@ -7288,7 +7325,7 @@ window.__ModuleLoader__.load({
       };
     }
 
-    function TaskDetail({ task, project, tasks, t, locale, busy, onBack, onAction, onOpenTask }) {
+    function TaskDetail({ task, project, tasks, t, locale, busy, onBack, onAction, onOpenTask, onOpenTaskSession }) {
       const [draft, setDraft] = React.useState(() => makeDraft(task));
       const [baseRevision, setBaseRevision] = React.useState(task.revision);
       const [conflictState, setConflictState] = React.useState(false);
@@ -7338,6 +7375,11 @@ window.__ModuleLoader__.load({
         .map(id => tasks.find(item => item.projectId === project.id && String(item.id) === String(id))).filter(Boolean);
       const evidenceItems = Array.isArray(task.evidence) ? task.evidence : [];
       const activity = Array.isArray(task.activity) ? task.activity : [];
+      const taskSession = taskSessionId(task);
+      const taskSessionBusyKey = `openTaskSession:${task.id}`;
+      const taskSessionTitle = typeof task.workSessionTitle === 'string' && task.workSessionTitle.trim()
+        ? task.workSessionTitle.trim()
+        : '—';
       const pending = Boolean(busy) || conflict;
       const toggleCriterion = id => setSelected(current => {
         const next = new Set(current);
@@ -7410,6 +7452,17 @@ window.__ModuleLoader__.load({
           h(Button, { onClick: loadLatest, disabled: Boolean(busy) }, translate(t, 'loadLatest')),
         ) : null,
         dirty ? h('p', { className: 'at-hint', style: { margin: '-4px 0 14px' } }, translate(t, 'saveBeforeDispatch')) : null,
+        taskSession ? h('section', { className: 'at-panel at-task-session', 'aria-label': translate(t, 'taskSessionLabel', { title: taskSessionTitle }) },
+          h('div', { className: 'at-task-session-copy' },
+            h('p', { className: 'at-task-session-title' }, translate(t, 'taskSessionLabel', { title: taskSessionTitle })),
+          ),
+          typeof onOpenTaskSession === 'function' ? h(Button, {
+            small: true, icon: 'external',
+            onClick: () => onOpenTaskSession(task),
+            busy: busy === taskSessionBusyKey,
+            disabled: Boolean(busy) && busy !== taskSessionBusyKey,
+          }, busy === taskSessionBusyKey ? translate(t, 'openingTaskSession') : translate(t, 'openTaskSession')) : null,
+        ) : null,
         h('div', { className: 'at-detail-grid' },
           h('div', null,
             h('section', { className: 'at-panel' },
@@ -7670,6 +7723,27 @@ window.__ModuleLoader__.load({
           if (mountedRef.current) setBusy(null);
         }
       };
+      const openTaskSession = async task => {
+        const actionT = bindLocale(ensureLocale ? ensureLocale() : null, t);
+        if (!taskSessionId(task)) {
+          if (mountedRef.current) setNotice({ tone: 'error', message: translate(actionT, 'error_openTaskSession') });
+          return;
+        }
+        if (busyRef.current) return;
+        const taskId = task && task.id !== undefined && task.id !== null ? task.id : 'unknown';
+        busyRef.current = true;
+        setBusy(`openTaskSession:${taskId}`);
+        setNotice(null);
+        try {
+          await controller.openTaskSession(task);
+          if (mountedRef.current) setNotice({ tone: 'success', message: translate(actionT, 'taskSessionOpened') });
+        } catch (sessionError) {
+          if (mountedRef.current) setNotice({ tone: 'error', message: translate(actionT, 'error_openTaskSession') });
+        } finally {
+          busyRef.current = false;
+          if (mountedRef.current) setBusy(null);
+        }
+      };
       const openDshProject = async project => {
         const actionT = bindLocale(ensureLocale ? ensureLocale() : null, t);
         const workspaceId = projectWorkspaceId(project);
@@ -7804,6 +7878,7 @@ window.__ModuleLoader__.load({
           tasks: tasksForProject(data, currentProject), t, locale: localeTag, busy,
           onBack: backToProject,
           onOpenTask: openTask,
+          onOpenTaskSession: openTaskSession,
           onAction: (action, payload) => {
             const successKeys = {
               updateTask: 'taskUpdated', dispatchTask: 'taskDispatched',
