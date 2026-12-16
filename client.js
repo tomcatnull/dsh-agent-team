@@ -1898,7 +1898,7 @@ window.__ModuleLoader__.load({
 @media(max-width:1180px){.at-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:980px){.at-project-summary,.at-detail-grid{grid-template-columns:minmax(0,1fr)}.at-detail-header{flex-direction:column}.at-detail-actions{justify-content:flex-start}}
 @media(max-width:980px){.at-team-grid{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:680px){.at-header{flex-direction:column}.at-header-actions{justify-content:flex-start;width:100%}.at-projects{grid-template-columns:minmax(0,1fr)}.at-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.at-form-grid{grid-template-columns:minmax(0,1fr)}.at-dialog-backdrop{padding:10px}.at-dialog{max-height:calc(100vh - 20px);padding:18px}.at-dialog.at-import-dialog,.at-dialog.at-team-editor,.at-dialog.at-team-library-dialog{width:100vw;max-width:none;height:100dvh;max-height:100dvh;border:0;border-radius:0}.at-import-dialog-backdrop,.at-team-editor-backdrop,.at-team-library-dialog-backdrop{padding:0;align-items:stretch;justify-content:stretch}.at-import-toolbar{grid-template-columns:minmax(0,1fr)}.at-import-filter-row{justify-content:flex-start}.at-import-list{max-height:42vh}.at-import-footer{bottom:-18px;padding-bottom:18px}.at-team-editor-footer{bottom:-18px;padding-bottom:18px}.at-project-footer{align-items:flex-start;flex-direction:column}#at-team-drawer{inset:auto 0 0;width:100vw;max-width:none;height:fit-content;min-height:0;max-height:82dvh;overflow:hidden;border-right:0;border-top:1px solid var(--dsw-alias-border-l2);border-radius:14px 14px 0 0;animation-name:at-sheet-in}#at-team-drawer .at-drawer-body{flex:0 1 auto;min-height:0;overflow-y:auto}.at-settings-row,.at-drawer-wide .at-settings-row{grid-template-columns:minmax(0,1fr)}.at-settings-control{width:100%;max-width:360px}.at-expert-grid,.at-expert-filters,.at-source-options,.at-team-grid{grid-template-columns:minmax(0,1fr)}.at-expert-library-head,.at-team-library-head{flex-direction:column}.at-expert-library-head .at-button,.at-team-library-head .at-button{width:100%}.at-team-member-editor-head{align-items:flex-start;flex-direction:column}.at-apply-result-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:680px){.at-header{flex-direction:column}.at-header-actions{justify-content:flex-start;width:100%}.at-projects{grid-template-columns:minmax(0,1fr)}.at-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.at-form-grid{grid-template-columns:minmax(0,1fr)}.at-dialog-backdrop{padding:10px}.at-dialog{max-height:calc(100vh - 20px);padding:18px}.at-dialog.at-import-dialog,.at-dialog.at-team-editor,.at-dialog.at-team-library-dialog{width:100vw;max-width:none;height:100dvh;max-height:100dvh;border:0;border-radius:0}.at-import-dialog-backdrop,.at-team-editor-backdrop,.at-team-library-dialog-backdrop{padding:0;align-items:stretch;justify-content:stretch}.at-import-toolbar{grid-template-columns:minmax(0,1fr)}.at-import-filter-row{justify-content:flex-start}.at-import-list{max-height:42vh}.at-import-footer{bottom:-18px;padding-bottom:18px}.at-team-editor-footer{bottom:-18px;padding-bottom:18px}.at-project-footer{align-items:flex-start;flex-direction:column}#at-team-drawer{inset:auto 0 0;bottom:var(--at-drawer-vv-bottom,0);left:var(--at-drawer-vv-left,0);right:0;width:var(--at-drawer-vv-width,auto);max-width:var(--at-drawer-vv-width,100%);box-sizing:border-box;height:fit-content;min-height:0;max-height:82vh;max-height:var(--at-drawer-vv-max-height,82dvh);overflow:hidden;padding-bottom:env(safe-area-inset-bottom,0px);border-right:0;border-top:1px solid var(--dsw-alias-border-l2);border-radius:14px 14px 0 0;animation-name:at-sheet-in}#at-team-drawer .at-drawer-body{flex:0 1 auto;min-height:0;overflow-y:auto}.at-settings-row,.at-drawer-wide .at-settings-row{grid-template-columns:minmax(0,1fr)}.at-settings-control{width:100%;max-width:360px}.at-expert-grid,.at-expert-filters,.at-source-options,.at-team-grid{grid-template-columns:minmax(0,1fr)}.at-expert-library-head,.at-team-library-head{flex-direction:column}.at-expert-library-head .at-button,.at-team-library-head .at-button{width:100%}.at-team-member-editor-head{align-items:flex-start;flex-direction:column}.at-apply-result-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.at-progress-bar,.at-drawer,.at-drawer-project-chevron,.at-switch-track,.at-switch-thumb{transition:none}.at-drawer{animation:none}.at-spinner{animation:none}}
 @media(max-width:680px){.at-dialog-footer{bottom:-18px;padding-bottom:18px}.at-form-error{bottom:80px}}
 @media(max-width:680px){.at-members-head .at-detail-actions{width:100%;justify-content:flex-start}}
@@ -5605,6 +5605,45 @@ window.__ModuleLoader__.load({
           setLeaveIntent(null);
         }
       }, [page]);
+
+      React.useEffect(() => {
+        if (!open) return undefined;
+        const panel = panelRef.current;
+        if (!panel) return undefined;
+        const viewport = window.visualViewport;
+        let frame = 0;
+        const syncViewport = () => {
+          frame = 0;
+          const rootZoom = Number.parseFloat(window.getComputedStyle(document.documentElement).zoom) || 1;
+          const width = (viewport?.width || window.innerWidth) / rootZoom;
+          const height = (viewport?.height || window.innerHeight) / rootZoom;
+          const left = (viewport?.offsetLeft || 0) / rootZoom;
+          const bottom = Math.max(0, (window.innerHeight - (viewport?.height || window.innerHeight) - (viewport?.offsetTop || 0)) / rootZoom);
+          panel.style.setProperty('--at-drawer-vv-width', `${width}px`);
+          panel.style.setProperty('--at-drawer-vv-max-height', `${height * 0.82}px`);
+          panel.style.setProperty('--at-drawer-vv-left', `${left}px`);
+          panel.style.setProperty('--at-drawer-vv-bottom', `${bottom}px`);
+        };
+        const scheduleSync = () => {
+          if (!frame) frame = window.requestAnimationFrame(syncViewport);
+        };
+        syncViewport();
+        window.addEventListener('resize', scheduleSync);
+        viewport?.addEventListener('resize', scheduleSync);
+        viewport?.addEventListener('scroll', scheduleSync);
+        const resizeObserver = new ResizeObserver(scheduleSync);
+        resizeObserver.observe(document.documentElement);
+        const mutationObserver = new MutationObserver(scheduleSync);
+        mutationObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class'] });
+        return () => {
+          window.cancelAnimationFrame(frame);
+          window.removeEventListener('resize', scheduleSync);
+          viewport?.removeEventListener('resize', scheduleSync);
+          viewport?.removeEventListener('scroll', scheduleSync);
+          resizeObserver.disconnect();
+          mutationObserver.disconnect();
+        };
+      }, [open]);
 
       React.useEffect(() => {
         if (!open) return undefined;
