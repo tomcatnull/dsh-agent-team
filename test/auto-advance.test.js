@@ -171,39 +171,141 @@ test('pauses for missing acceptance, reminds once, and resumes after team_update
   assert.equal(leadAgent.followups.length, 2)
 })
 
-test('allows completed tasks to backfill acceptance before sending the completion summary', async t => {
+test('requires missing acceptance to be backfilled and resubmitted before the completion summary', async t => {
   const { ctx, host } = await setup(t)
   const { project, leadAgent } = await startedProject(host, 'Completed backfill')
-  const { created, submitted } = await dispatchAndSubmit(host, ctx, project.id, {
+  const { created, submitted, teamOwner } = await dispatchAndSubmit(host, ctx, project.id, {
     title: 'Completed without criteria',
     acceptance: [],
   })
-  const approved = await host.reviewTask({
+  await assert.rejects(
+    host.reviewTask({
+      projectId: project.id,
+      taskId: created.task.id,
+      expectedRevision: submitted.task.revision,
+      decision: 'approve',
+    }, leadAgent),
+    error => error.status === 409 && error.code === 'ACCEPTANCE_INCOMPLETE',
+  )
+  assert.equal(ctx.agentTeams.getTask(leadAgent, created.task.id).status, 'in_progress')
+
+  const returned = await host.reviewTask({
     projectId: project.id,
     taskId: created.task.id,
     expectedRevision: submitted.task.revision,
-    decision: 'approve',
-  })
-  assert.equal(approved.task.status, 'done')
-
-  await host.autoAdvanceTick()
-  assert.equal(leadAgent.followups.length, 2)
-  assert.match(followupText(leadAgent), /缺少验收标准/)
-  assert.match(followupText(leadAgent), /已完成任务也应补录/)
+    decision: 'return',
+    feedback: '请补齐验收标准后重新提交审核。',
+  }, leadAgent)
 
   const updateTool = ctx.toolDefinitions.find(tool => tool.name === 'team_update_task')
   const updated = await updateTool.execute({
     project_id: project.id,
     task_id: created.task.id,
-    expected_revision: approved.task.revision,
+    expected_revision: returned.task.revision,
+    action: 'edit',
     acceptance: ['Completed result is verified'],
   }, { agent: leadAgent })
-  assert.equal(updated.task.status, 'done')
+  assert.equal(updated.task.status, 'in_progress')
   assert.equal(updated.task.acceptance[0].text, 'Completed result is verified')
 
+  const resubmitted = await host.submitTask({
+    projectId: project.id,
+    taskId: created.task.id,
+    expectedRevision: updated.task.revision,
+    evidence: 'Completed result is verified',
+    criteriaIds: updated.task.acceptance.map(item => item.id),
+  }, teamOwner)
+  assert.equal(resubmitted.task.status, 'review')
+  const approved = await host.reviewTask({
+    projectId: project.id,
+    taskId: created.task.id,
+    expectedRevision: resubmitted.task.revision,
+    decision: 'approve',
+  }, leadAgent)
+  assert.equal(approved.task.status, 'done')
+
   await host.autoAdvanceTick()
-  assert.equal(leadAgent.followups.length, 3)
+  assert.equal(leadAgent.followups.length, 2)
   assert.match(followupText(leadAgent), /全部完成/)
+})
+
+test('does not announce completion for historically native-completed tasks with invalid review metadata', async t => {
+  const { ctx, store, host } = await setup(t)
+  const { project, leadAgent } = await startedProject(host, 'Historical completion')
+  const created = await createReadyTask(host, project.id, { title: 'Historical native completion' })
+  const nativeClaim = await ctx.agentTeams.updateTask(leadAgent, {
+    taskId: created.task.id,
+    expectedRevision: created.task.revision,
+    action: 'claim',
+  })
+  await ctx.agentTeams.updateTask(leadAgent, {
+    taskId: created.task.id,
+    expectedRevision: nativeClaim.revision,
+    action: 'complete',
+  })
+  await store.mutate(draft => {
+    const meta = draft.taskMeta[taskMetaKey(project.id, created.task.id)]
+    meta.reviewStatus = 'approved'
+    meta.acceptance = []
+    return meta
+  })
+
+  await host.autoAdvanceTick()
+  assert.match(followupText(leadAgent), /reopen/)
+  assert.match(followupText(leadAgent), /重新提交并审核/)
+  assert.doesNotMatch(followupText(leadAgent), /全部完成/)
+
+  const updateTool = ctx.toolDefinitions.find(tool => tool.name === 'team_update_task')
+  const backfilled = await updateTool.execute({
+    project_id: project.id,
+    task_id: created.task.id,
+    expected_revision: ctx.agentTeams.getTask(leadAgent, created.task.id).revision,
+    action: 'edit',
+    acceptance: ['Historical result is verified'],
+  }, { agent: leadAgent })
+  assert.equal(backfilled.task.status, 'blocked')
+  assert.notEqual(backfilled.task.status, 'done')
+
+  await host.autoAdvanceTick()
+
+  assert.equal(ctx.agentTeams.getTask(leadAgent, created.task.id).status, 'completed')
+  assert.equal((await host.listState()).tasks.find(task => task.id === created.task.id).status, 'blocked')
+  const followupsBeforeRecovery = leadAgent.followups.slice(1).map(followup => followup.content[0].text).join('\n')
+  assert.doesNotMatch(followupsBeforeRecovery, /全部完成/)
+  assert.doesNotMatch(followupsBeforeRecovery, /team_submit_project_report/)
+
+  const reopened = await host.updateTask({
+    projectId: project.id,
+    taskId: created.task.id,
+    expectedRevision: backfilled.task.revision,
+    action: 'reopen',
+  }, leadAgent)
+  assert.equal(reopened.task.status, 'ready')
+  assert.equal(reopened.task.reviewStatus, 'none')
+  const claimed = await host.updateTask({
+    projectId: project.id,
+    taskId: created.task.id,
+    expectedRevision: reopened.task.revision,
+    action: 'claim',
+  }, leadAgent)
+  const submitted = await host.submitTask({
+    projectId: project.id,
+    taskId: created.task.id,
+    expectedRevision: claimed.task.revision,
+    evidence: 'Historical result was rechecked',
+    criteriaIds: claimed.task.acceptance.map(item => item.id),
+  }, leadAgent)
+  const approved = await host.reviewTask({
+    projectId: project.id,
+    taskId: created.task.id,
+    expectedRevision: submitted.task.revision,
+    decision: 'approve',
+  }, leadAgent)
+  assert.equal(approved.task.status, 'done')
+
+  await host.autoAdvanceTick()
+  assert.match(followupText(leadAgent), /全部完成/)
+  assert.match(followupText(leadAgent), /team_submit_project_report/)
 })
 
 test('does not silently enable a legacy live project without autoAdvance', async t => {

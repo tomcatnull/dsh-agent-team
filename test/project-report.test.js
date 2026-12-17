@@ -29,6 +29,22 @@ async function createPendingTask(host, projectId, lead, title = 'Report task') {
   }, lead)
 }
 
+async function submitAndApprove(host, projectId, task, lead) {
+  const submitted = await host.submitTask({
+    projectId,
+    taskId: task.id,
+    expectedRevision: task.revision,
+    evidence: 'Task delivery verified',
+    criteriaIds: task.acceptance.map(item => item.id),
+  }, lead)
+  return host.reviewTask({
+    projectId,
+    taskId: task.id,
+    expectedRevision: submitted.task.revision,
+    decision: 'approve',
+  }, lead)
+}
+
 async function claimAndComplete(host, projectId, task, lead) {
   const claimed = await host.updateTask({
     projectId,
@@ -36,12 +52,7 @@ async function claimAndComplete(host, projectId, task, lead) {
     expectedRevision: task.revision,
     action: 'claim',
   }, lead)
-  return host.updateTask({
-    projectId,
-    taskId: task.id,
-    expectedRevision: claimed.task.revision,
-    action: 'complete',
-  }, lead)
+  return submitAndApprove(host, projectId, claimed.task, lead)
 }
 
 test('persists a completed lead report and completes the project', async t => {
@@ -96,7 +107,7 @@ test('keeps the project active for needs_changes and blocked reports', async t =
   }
 })
 
-test('rejects completed reports until at least one task exists and every native task is completed', async t => {
+test('rejects completed reports until at least one task exists and every task passes acceptance review', async t => {
   const { store, host, lead, projectId } = await setup(t)
   const payload = {
     projectId,
@@ -127,12 +138,7 @@ test('rejects completed reports until at least one task exists and every native 
     action: 'claim',
   }, lead)
   await assert.rejects(host.submitProjectReport(payload, lead), isTaskGateConflict)
-  await host.updateTask({
-    projectId,
-    taskId: first.task.id,
-    expectedRevision: claimed.task.revision,
-    action: 'complete',
-  }, lead)
+  await submitAndApprove(host, projectId, claimed.task, lead)
 
   const second = await createPendingTask(host, projectId, lead, 'Second task')
   await assert.rejects(host.submitProjectReport(payload, lead), isTaskGateConflict)
