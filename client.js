@@ -376,13 +376,15 @@ window.__ModuleLoader__.load({
       migrationPreflightBlocked: '预检发现阻塞项，请处理后重试。',
       migrationContinue: '下一步：确认迁移',
       migrationBackEdit: '返回修改目录',
-      migrationConfirmTitle: '确认迁移限制',
-      migrationConfirmHint: '请逐项确认以下限制；只有全部勾选后才能开始。',
+      migrationConfirmTitle: '确认迁移影响',
+      migrationConfirmHint: '请查看以下风险与限制，确认影响后再继续。',
+      migrationConfirmRiskTitle: '迁移风险与限制',
       migrationConfirmNoFiles: '不会移动、删除或修改原目录中的文件；迁移只创建新的副本项目。',
       migrationConfirmProjects: '将创建新项目；旧项目会暂停并变为只读，不能启动、派发、审核或继续写入。',
       migrationConfirmTaskIds: '新项目的任务 ID 会变化；已删除任务不会复制。',
       migrationConfirmTaskStates: 'in_progress 任务和尚未验收完成的 completed 任务会重置为 pending。',
       migrationConfirmContext: '不继承对话上下文；保留项目、成员和任务元数据。',
+      migrationConfirmAcknowledge: '我已了解上述影响，继续迁移',
       migrationStart: '开始迁移',
       migrationMigrating: '正在迁移…',
       migrationProgress: '正在创建副本项目并重映射任务，请勿关闭此窗口。',
@@ -1082,13 +1084,15 @@ window.__ModuleLoader__.load({
       migrationPreflightBlocked: 'Preflight found blockers. Resolve them and retry.',
       migrationContinue: 'Next: confirm migration',
       migrationBackEdit: 'Back to directory',
-      migrationConfirmTitle: 'Confirm migration limits',
-      migrationConfirmHint: 'Confirm every limitation below. All items must be checked before migration can start.',
+      migrationConfirmTitle: 'Review migration impact',
+      migrationConfirmHint: 'Review the risks and limitations below before continuing.',
+      migrationConfirmRiskTitle: 'Migration risks and limitations',
       migrationConfirmNoFiles: 'No files in the original directory will be moved, deleted, or modified. Migration only creates a new project copy.',
       migrationConfirmProjects: 'A new project will be created. The original will be paused and read-only: no start, dispatch, review, or further writes.',
       migrationConfirmTaskIds: 'Task IDs will change in the new project. Deleted tasks will not be copied.',
       migrationConfirmTaskStates: 'In-progress tasks and completed tasks that have not passed acceptance will be reset to pending.',
       migrationConfirmContext: 'Conversation context is not inherited. Project, member, and task metadata is preserved.',
+      migrationConfirmAcknowledge: 'I understand the impact above and want to continue migration',
       migrationStart: 'Start migration',
       migrationMigrating: 'Migrating…',
       migrationProgress: 'Creating the project copy and remapping tasks. Keep this window open.',
@@ -1948,9 +1952,12 @@ window.__ModuleLoader__.load({
 .at-migration-blockers{padding:10px 12px;border:1px solid var(--dsw-alias-state-error-primary);border-radius:9px;color:var(--dsw-alias-state-error-primary);font-size:12px}
 .at-migration-blockers p{margin:0}
 .at-migration-blockers p+p{margin-top:4px}
-.at-migration-confirmations{display:grid;gap:8px;margin:0;padding:0;list-style:none}
-.at-migration-confirmations .at-check-item{cursor:pointer}
-.at-migration-confirmations .at-check-item:has(input:disabled){cursor:not-allowed}
+.at-migration-risk{display:grid;gap:8px;min-width:0;padding:12px;border:1px solid var(--dsw-alias-state-error-primary);border-radius:9px;background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-state-error-primary);font-size:12px;overflow-wrap:anywhere}
+.at-migration-risk-title{margin:0;color:inherit;font-size:13px;font-weight:650}
+.at-migration-risk-list{display:grid;gap:6px;min-width:0;margin:0;padding-left:18px;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}
+.at-migration-risk-list li{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.at-migration-acknowledge{cursor:pointer}
+.at-migration-acknowledge:has(input:disabled){cursor:not-allowed;opacity:.6}
 .at-migration-progress{display:grid;gap:10px;margin:18px 0;padding:16px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1)}
 .at-migration-progress p{margin:0;color:var(--dsw-alias-label-secondary);font-size:12px}
 .at-progress-indeterminate{height:6px;overflow:hidden;border-radius:999px;background:var(--dsw-alias-bg-layer-2)}
@@ -2177,6 +2184,7 @@ window.__ModuleLoader__.load({
     @media(max-width:680px){.at-header{flex-direction:column}.at-header-actions{justify-content:flex-start;width:100%}.at-projects{grid-template-columns:minmax(0,1fr)}.at-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.at-form-grid{grid-template-columns:minmax(0,1fr)}.at-dialog-backdrop{padding:10px}.at-dialog{max-height:calc(100vh - 20px);padding:18px}.at-dialog.at-import-dialog,.at-dialog.at-migration-dialog,.at-dialog.at-team-editor,.at-dialog.at-team-library-dialog{width:100vw;max-width:none;height:100dvh;max-height:100dvh;border:0;border-radius:0}.at-import-dialog-backdrop,.at-migration-dialog-backdrop,.at-team-editor-backdrop,.at-team-library-dialog-backdrop{padding:0;align-items:stretch;justify-content:stretch}.at-import-toolbar{grid-template-columns:minmax(0,1fr)}.at-import-filter-row{justify-content:flex-start}.at-import-list{max-height:42vh}.at-import-footer{bottom:-18px;padding-bottom:18px}.at-team-editor-footer{bottom:-18px;padding-bottom:18px}.at-project-footer{align-items:flex-start;flex-direction:column}#at-team-drawer{inset:auto 0 0;bottom:var(--at-drawer-vv-bottom,0);left:var(--at-drawer-vv-left,0);right:0;width:var(--at-drawer-vv-width,auto);max-width:var(--at-drawer-vv-width,100%);box-sizing:border-box;height:fit-content;min-height:0;max-height:82vh;max-height:var(--at-drawer-vv-max-height,82dvh);overflow:hidden;padding-bottom:env(safe-area-inset-bottom,0px);border-right:0;border-top:1px solid var(--dsw-alias-border-l2);border-radius:14px 14px 0 0;animation-name:at-sheet-in}#at-team-drawer .at-drawer-body{flex:0 1 auto;min-height:0;overflow-y:auto}.at-settings-row,.at-drawer-wide .at-settings-row{grid-template-columns:minmax(0,1fr)}.at-settings-control{width:100%;max-width:360px}.at-expert-grid,.at-expert-filters,.at-source-options,.at-team-grid{grid-template-columns:minmax(0,1fr)}.at-expert-library-head,.at-team-library-head{flex-direction:column}.at-expert-library-head .at-button,.at-team-library-head .at-button{width:100%}.at-team-member-editor-head{align-items:flex-start;flex-direction:column}.at-apply-result-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.at-progress-bar,.at-drawer,.at-drawer-project-chevron,.at-switch-track,.at-switch-thumb{transition:none}.at-drawer{animation:none}.at-spinner{animation:none}}
 @media(max-width:680px){.at-dialog-footer{bottom:-18px;padding-bottom:18px}.at-form-error{bottom:80px}}
+@media(max-width:680px){.at-migration-risk,.at-migration-acknowledge{padding:10px}.at-migration-risk-list{padding-left:16px}}
 @media(max-width:680px){.at-model-defaults-grid{grid-template-columns:minmax(0,1fr)}.at-model-defaults-footer{align-items:flex-start;flex-direction:column}.at-model-defaults-footer .at-button{width:100%}}
 @media(max-width:680px){.at-members-head .at-detail-actions{width:100%;justify-content:flex-start}}
 @media(max-width:420px){.at-member-heading{flex-direction:column}.at-member-actions .at-button{width:100%}}
@@ -3578,7 +3586,7 @@ window.__ModuleLoader__.load({
       return `${route.provider} / ${route.name || route.model}`;
     }
 
-    function modelRouteStatusLabel(t, route) {
+    function modelDefaultsStatusLabel(t, route) {
       const labels = [];
       if (!route.authorized) labels.push(translate(t, 'modelDefaultsUnauthorized'));
       if (route.unavailable) {
@@ -3594,7 +3602,7 @@ window.__ModuleLoader__.load({
     }
 
     function modelRouteOptionLabel(t, route) {
-      return `${modelRouteDisplayName(route)}（${modelRouteStatusLabel(t, route)}）`;
+      return `${modelRouteDisplayName(route)}（${modelDefaultsStatusLabel(t, route)}）`;
     }
 
     function isMediaTaskType(value) {
@@ -3621,7 +3629,7 @@ window.__ModuleLoader__.load({
       };
     }
 
-    function modelRouteStatusLabel(t, route) {
+    function taskModelRouteStatusLabel(t, route) {
       if (!route || typeof route !== 'object') return translate(t, 'modelRouteStatusUnknown');
       if (route.status === 'ready') return translate(t, 'modelRouteStatusReady');
       if (route.status === 'unavailable') return translate(t, 'modelRouteStatusUnavailable');
@@ -7505,7 +7513,7 @@ window.__ModuleLoader__.load({
       const [inspectionError, setInspectionError] = React.useState('');
       const [actionError, setActionError] = React.useState('');
       const [phase, setPhase] = React.useState('select');
-      const [confirmations, setConfirmations] = React.useState(() => [false, false, false, false, false]);
+      const [acknowledged, setAcknowledged] = React.useState(false);
       const [migrationId, setMigrationId] = React.useState('');
       const [result, setResult] = React.useState(null);
       const [inspecting, setInspecting] = React.useState(false);
@@ -7518,14 +7526,6 @@ window.__ModuleLoader__.load({
       const submitLockRef = React.useRef(false);
       const pending = Boolean(busy) || inspecting || picking || submitting || rollingBack;
       const canPickDirectory = Boolean(workspaceService && typeof workspaceService.pickDirectory === 'function');
-      const confirmationItems = [
-        'migrationConfirmNoFiles',
-        'migrationConfirmProjects',
-        'migrationConfirmTaskIds',
-        'migrationConfirmTaskStates',
-        'migrationConfirmContext',
-      ];
-
       React.useEffect(() => {
         mountedRef.current = true;
         return () => { mountedRef.current = false; };
@@ -7535,7 +7535,7 @@ window.__ModuleLoader__.load({
         setInspection(null);
         setInspectionError('');
         setActionError('');
-        setConfirmations([false, false, false, false, false]);
+        setAcknowledged(false);
         setMigrationId('');
       };
 
@@ -7550,7 +7550,7 @@ window.__ModuleLoader__.load({
         setInspectionError('');
         setActionError('');
         setInspection(null);
-        setConfirmations([false, false, false, false, false]);
+        setAcknowledged(false);
         setMigrationId('');
         try {
           const data = await postAction('inspectProjectMigration', { projectId: project.id, directory }, t);
@@ -7594,8 +7594,6 @@ window.__ModuleLoader__.load({
         ...(targetDuplicate ? [translate(t, 'migrationTargetDuplicate')] : []),
       ] : [];
       const canContinue = Boolean(inspection && inspection.canonicalPath && !preflightBlockers.length);
-      const allConfirmed = confirmations.every(Boolean);
-
       const continueToConfirm = () => {
         if (pending) return;
         if (!inspection) {
@@ -7611,14 +7609,8 @@ window.__ModuleLoader__.load({
         setPhase('confirm');
       };
 
-      const toggleConfirmation = index => {
-        if (pending) return;
-        setConfirmations(current => current.map((checked, itemIndex) => itemIndex === index ? !checked : checked));
-        setActionError('');
-      };
-
       const startMigration = async () => {
-        if (pending || submitLockRef.current || !inspection || !allConfirmed) return;
+        if (pending || submitLockRef.current || !inspection || !acknowledged) return;
         submitLockRef.current = true;
         setSubmitting(true);
         setActionError('');
@@ -7742,20 +7734,30 @@ window.__ModuleLoader__.load({
             h('p', null, translate(t, 'migrationBlockers')),
             preflightBlockers.map((message, index) => h('p', { key: `${index}:${message}` }, message)),
           ) : null,
-          h('ul', { className: 'at-migration-confirmations' }, confirmationItems.map((key, index) =>
-            h('li', { key }, h('label', { className: 'at-check-item' },
-              h('input', {
-                type: 'checkbox', checked: confirmations[index], disabled: pending || !canContinue,
-                onChange: () => toggleConfirmation(index),
-              }),
-              h('span', null, translate(t, key)),
-            )))),
+          h('section', { className: 'at-migration-risk', 'aria-labelledby': `${formId}-risk-title` },
+            h('h4', { className: 'at-migration-risk-title', id: `${formId}-risk-title` }, translate(t, 'migrationConfirmRiskTitle')),
+            h('ul', { className: 'at-migration-risk-list' }, [
+              'migrationConfirmNoFiles',
+              'migrationConfirmProjects',
+              'migrationConfirmTaskIds',
+              'migrationConfirmTaskStates',
+              'migrationConfirmContext',
+            ].map(key => h('li', { key }, translate(t, key))))),
+          h('label', { className: 'at-check-item at-migration-acknowledge' },
+            h('input', {
+              type: 'checkbox', checked: acknowledged, disabled: pending || !canContinue,
+              onChange: event => {
+                setAcknowledged(event.target.checked);
+                setActionError('');
+              },
+            }),
+            h('span', null, translate(t, 'migrationConfirmAcknowledge'))),
           h(FormError, { message: actionError }),
           h('div', { className: 'at-form-actions' },
-            h(Button, { onClick: () => { setPhase('select'); setActionError(''); }, disabled: pending }, translate(t, 'migrationBackEdit')),
+            h(Button, { onClick: () => { resetInspection(); setPhase('select'); }, disabled: pending }, translate(t, 'migrationBackEdit')),
             h(Button, {
               variant: 'primary', onClick: startMigration, busy: submitting,
-              disabled: pending || !canContinue || !allConfirmed,
+              disabled: pending || !canContinue || !acknowledged,
             }, submitting ? translate(t, 'migrationMigrating') : translate(t, 'migrationStart')),
           ),
         );
@@ -8251,7 +8253,7 @@ window.__ModuleLoader__.load({
         h('h3', { className: 'at-panel-title', id: 'at-model-route-title' }, translate(t, 'modelRoute')),
         h('div', { className: 'at-route-status' },
           h('span', { className: 'at-meta-label' }, translate(t, 'modelRouteStatus')),
-          h(Badge, { tone: modelRouteStatusTone(route) }, modelRouteStatusLabel(t, route)),
+          h(Badge, { tone: modelRouteStatusTone(route) }, taskModelRouteStatusLabel(t, route)),
         ),
         unavailable ? h('p', { className: 'at-route-error' },
           h('strong', null, translate(t, 'modelRouteUnavailable')),
