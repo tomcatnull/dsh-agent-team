@@ -19,6 +19,9 @@ window.__ModuleLoader__.load({
     const PROJECT_TAB_STORAGE_PREFIX = 'dsh-agent-team:project-tab:';
     const REFRESH_INTERVALS = [0, 5000, 10000, 30000, 60000];
     const SETTINGS_DRAFT_STORAGE_KEY = 'dsh-agent-team:settings-draft:v1';
+    const MODEL_CATALOG_REFRESH_MESSAGE = 'dsh-agent-team:model-catalog-refresh';
+    const MODEL_CATALOG_REFRESH_DEBOUNCE_MS = 200;
+    const MODEL_CATALOG_REFRESH_MIN_INTERVAL_MS = 800;
     const overlayStack = [];
     const IMPORT_SELECTION_LIMIT = 50;
     const DEFAULT_SETTINGS = Object.freeze({
@@ -140,6 +143,8 @@ window.__ModuleLoader__.load({
       MODEL_NOT_SELECTED: 'error_model_route_unavailable',
       MODEL_ROUTE_UNAVAILABLE: 'error_model_route_unavailable',
       NO_PROVIDER: 'error_model_route_unavailable',
+      MODEL_CATALOG_UNAVAILABLE: 'error_model_catalog_unavailable',
+      INVALID_MODEL_SELECTION_SETTINGS: 'error_invalid_model_selection_settings',
       TEAM_DISABLED: 'error_team_disabled',
       NETWORK_ERROR: 'error_network',
       INVALID_RESPONSE: 'error_invalid',
@@ -149,6 +154,14 @@ window.__ModuleLoader__.load({
       STORE_CLOSED: 'error_store_closed',
       INTERNAL: 'error_general',
     });
+    const modelCatalogStore = {
+      snapshot: { routes: [], failures: [], loading: true, error: '', errorDetail: '', loaded: false },
+      listeners: new Set(),
+      inFlight: null,
+      controller: null,
+      refreshTimer: null,
+      lastStartedAt: 0,
+    };
 
     const zhCN = {
       panelTitle: '智能体团队',
@@ -491,6 +504,8 @@ window.__ModuleLoader__.load({
       error_plugin_unloading: '团队插件正在卸载，请稍后重试。',
       error_lead_already_assigned: '该负责人会话已绑定其他项目，请使用新的负责人会话。',
       error_model_route_unavailable: '模型或生成工具不可用，请检查配置后重试。',
+      error_model_catalog_unavailable: '模型目录暂时不可用，请检查 Plugins → Subagent 中的模型授权与配置后重试。',
+      error_invalid_model_selection_settings: '模型授权设置无效，请在 Plugins → Subagent 中检查并重新保存后重试。',
       error_team_disabled: '团队任务功能当前不可用，请检查配置后重试。',
       error_agency_catalog_invalid: 'Agency 返回的专家目录无效，请稍后重试。',
       error_expert_not_found: '找不到该专家，请先同步专家库后重试。',
@@ -626,13 +641,25 @@ window.__ModuleLoader__.load({
       teamTags: '标签',
       teamTagsHint: '多个标签请用逗号分隔。',
       teamModelDefaults: '团队默认模型',
-      teamModelDefaultsHint: '为文本、代码、图片、音频和视频任务设置默认模型；留空时继承负责人或生成工具默认。',
+      teamModelDefaultsHint: '显示 DSH 全量模型目录；未授权模型不可选择。留空时继承负责人或生成工具默认。',
       modelDefaultsAuto: '自动（继承负责人/工具默认）',
-      modelDefaultsLoading: '正在加载可用模型…',
-      modelDefaultsLoadFailed: '可用模型加载失败，其他表单仍可继续编辑。',
+      modelDefaultsLoading: '正在加载模型目录…',
+      modelDefaultsLoadFailed: '模型目录加载失败，已保存模型暂无法验证；其他表单仍可继续编辑。',
       modelDefaultsRetry: '重试加载模型',
-      modelDefaultsEmpty: '当前没有可用模型，将保留自动设置。',
-      modelDefaultsCurrentUnavailable: '当前保存的模型不在可用列表中，请重新选择。',
+      modelDefaultsEmpty: '模型目录为空，仅可保留自动设置。',
+      modelDefaultsAuthorized: '已授权',
+      modelDefaultsUnauthorized: '未授权，请在 Plugins → Subagent 中启用',
+      modelDefaultsUnavailable: '不可用',
+      modelDefaultsNotInCatalog: '不可用（已不在模型目录中）',
+      modelDefaultsCatalogUnavailable: '不可用（模型目录加载失败）',
+      modelDefaultsSavedUnavailable: '已保存但不可用',
+      modelDefaultsSavedPending: '已保存（正在验证）',
+      modelDefaultsSavedUnverified: '已保存（目录加载失败，暂无法验证）',
+      modelDefaultsSavedUnverifiedHint: '模型目录加载失败，已保存模型暂无法验证；请重试或改为自动。',
+      modelDefaultsCurrentUnavailable: '当前保存的模型未授权或不可用，请选择已授权且可用的模型，或改为自动。',
+      modelDefaultsSelectionUnavailable: '存在未授权或不可用的默认模型，请重新选择后再保存。',
+      modelDefaultsProviderFailures: '部分模型提供方目录加载失败：',
+      modelDefaultsProviderUnavailable: '模型目录暂时不可用',
       modelDefaultsTaskOverrideHint: '任务显式指定模型时优先于团队默认。',
       modelDefaultsSaved: '团队默认模型已保存。',
       modelDefaultsSaveFailed: '团队默认模型保存失败。',
@@ -1106,6 +1133,8 @@ window.__ModuleLoader__.load({
       error_plugin_unloading: 'The team plugin is unloading. Please try again shortly.',
       error_lead_already_assigned: 'This lead session already belongs to another project. Use a new lead session.',
       error_model_route_unavailable: 'The model or generation tool is unavailable. Check the configuration and retry.',
+      error_model_catalog_unavailable: 'The model catalog is temporarily unavailable. Check model authorization and configuration in Plugins → Subagent, then retry.',
+      error_invalid_model_selection_settings: 'The model authorization settings are invalid. Check and save them again in Plugins → Subagent, then retry.',
       error_team_disabled: 'Team tasks are currently unavailable. Check the configuration and retry.',
       error_agency_catalog_invalid: 'Agency returned an invalid expert directory. Please try again later.',
       error_expert_not_found: 'The expert was not found. Sync the expert library and try again.',
@@ -1241,13 +1270,25 @@ window.__ModuleLoader__.load({
       teamTags: 'Tags',
       teamTagsHint: 'Separate multiple tags with commas.',
       teamModelDefaults: 'Team default models',
-      teamModelDefaultsHint: 'Set default models for text, code, image, audio, and video tasks. Leave a field empty to inherit the lead or generation-tool default.',
+      teamModelDefaultsHint: 'Show the full DSH model catalog. Unauthorized models cannot be selected. Leave a field empty to inherit the lead or generation-tool default.',
       modelDefaultsAuto: 'Automatic (inherit lead/tool default)',
-      modelDefaultsLoading: 'Loading available models…',
-      modelDefaultsLoadFailed: 'Available models could not be loaded. Other form fields remain editable.',
+      modelDefaultsLoading: 'Loading model catalog…',
+      modelDefaultsLoadFailed: 'The model catalog could not be loaded. Saved models cannot be verified; other form fields remain editable.',
       modelDefaultsRetry: 'Retry loading models',
-      modelDefaultsEmpty: 'No models are currently available. Automatic defaults will be kept.',
-      modelDefaultsCurrentUnavailable: 'The saved model is not in the available list. Select it again.',
+      modelDefaultsEmpty: 'The model catalog is empty. Only automatic defaults can be kept.',
+      modelDefaultsAuthorized: 'Authorized',
+      modelDefaultsUnauthorized: 'Unauthorized; enable it in Plugins → Subagent',
+      modelDefaultsUnavailable: 'Unavailable',
+      modelDefaultsNotInCatalog: 'Unavailable (no longer in the model catalog)',
+      modelDefaultsCatalogUnavailable: 'Unavailable (model catalog failed to load)',
+      modelDefaultsSavedUnavailable: 'Saved but unavailable',
+      modelDefaultsSavedPending: 'Saved (verifying)',
+      modelDefaultsSavedUnverified: 'Saved (catalog failed to load; unverified)',
+      modelDefaultsSavedUnverifiedHint: 'The model catalog could not be loaded, so the saved model cannot be verified. Retry or choose Automatic.',
+      modelDefaultsCurrentUnavailable: 'The saved model is unauthorized or unavailable. Select an authorized, available model or choose Automatic.',
+      modelDefaultsSelectionUnavailable: 'One or more default models are unauthorized or unavailable. Select them again before saving.',
+      modelDefaultsProviderFailures: 'Some model provider catalogs could not be loaded:',
+      modelDefaultsProviderUnavailable: 'The model catalog is temporarily unavailable',
       modelDefaultsTaskOverrideHint: 'A model explicitly specified by a task takes precedence over the team default.',
       modelDefaultsSaved: 'Team default models saved.',
       modelDefaultsSaveFailed: 'Team default models could not be saved.',
@@ -1946,7 +1987,13 @@ window.__ModuleLoader__.load({
 
     function safeService(ctx, name) {
       try {
-        return ctx[name] || (typeof ctx.get === 'function' ? ctx.get(name) : undefined);
+        const service = ctx[name];
+        if (service) return service;
+      } catch (error) {
+        // Fall through to the injection-free lookup for optional services.
+      }
+      try {
+        return typeof ctx.get === 'function' ? ctx.get(name) : undefined;
       } catch (error) {
         return undefined;
       }
@@ -2106,6 +2153,145 @@ window.__ModuleLoader__.load({
         throw networkError;
       }
       return parseResponse(response, t);
+    }
+
+    function publishModelCatalog(patch) {
+      modelCatalogStore.snapshot = { ...modelCatalogStore.snapshot, ...patch };
+      for (const listener of modelCatalogStore.listeners) listener(modelCatalogStore.snapshot);
+    }
+
+    function subscribeModelCatalog(listener) {
+      modelCatalogStore.listeners.add(listener);
+      return () => modelCatalogStore.listeners.delete(listener);
+    }
+
+    function getModelCatalogSnapshot() {
+      return modelCatalogStore.snapshot;
+    }
+
+    function modelRoutesFromResponse(data, t) {
+      if (data && Array.isArray(data.catalogModels)) {
+        return normalizeAllowedModelRoutes(data.catalogModels);
+      }
+      if (data && Array.isArray(data.allowedModels)) {
+        return normalizeAllowedModelRoutes(data.allowedModels, { legacy: true });
+      }
+      const invalidError = new Error(translate(t, 'error_invalid'));
+      invalidError.code = 'INVALID_RESPONSE';
+      throw invalidError;
+    }
+
+    function modelCatalogFailuresFromResponse(data, t) {
+      if (!data || !Array.isArray(data.catalogFailures)) return [];
+      const failures = new Map();
+      for (const item of data.catalogFailures) {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+        const id = typeof item.id === 'string' ? item.id.trim() : '';
+        if (!id || failures.has(id)) continue;
+        const name = typeof item.name === 'string' && item.name.trim() ? item.name.trim() : id;
+        const message = typeof item.message === 'string' && item.message.trim()
+          ? item.message.trim()
+          : translate(t, 'modelDefaultsProviderUnavailable');
+        failures.set(id, { id, name, message });
+      }
+      return [...failures.values()];
+    }
+
+    function startModelCatalogLoad(t) {
+      if (modelCatalogStore.inFlight) return modelCatalogStore.inFlight;
+      const controller = new AbortController();
+      modelCatalogStore.controller = controller;
+      modelCatalogStore.lastStartedAt = Date.now();
+      publishModelCatalog({ loading: true, error: '', errorDetail: '' });
+      const operation = postAction('listModelRoutes', {}, t, controller.signal).then(data => {
+        if (controller.signal.aborted) return;
+        const routes = modelRoutesFromResponse(data, t);
+        const failures = modelCatalogFailuresFromResponse(data, t);
+        publishModelCatalog({ routes, failures, loading: false, error: '', errorDetail: '', loaded: true });
+      }).catch(loadError => {
+        if (controller.signal.aborted || loadError && loadError.name === 'AbortError') return;
+        const errorDetail = loadError && typeof loadError.serverMessage === 'string' ? loadError.serverMessage.trim() : '';
+        publishModelCatalog({ loading: false, error: localizeError(loadError, t), errorDetail });
+      }).finally(() => {
+        if (modelCatalogStore.inFlight !== operation) return;
+        modelCatalogStore.inFlight = null;
+        modelCatalogStore.controller = null;
+      });
+      modelCatalogStore.inFlight = operation;
+      return operation;
+    }
+
+    function scheduleModelCatalogRefresh(t, delay = MODEL_CATALOG_REFRESH_DEBOUNCE_MS) {
+      if (modelCatalogStore.refreshTimer !== null) return;
+      modelCatalogStore.refreshTimer = setTimeout(() => {
+        modelCatalogStore.refreshTimer = null;
+        void refreshModelCatalog(t, { force: true });
+      }, delay);
+    }
+
+    function refreshModelCatalog(t, { force = false } = {}) {
+      if (modelCatalogStore.inFlight) return modelCatalogStore.inFlight;
+      if (modelCatalogStore.refreshTimer !== null) return Promise.resolve(modelCatalogStore.snapshot);
+      const elapsed = Date.now() - modelCatalogStore.lastStartedAt;
+      if (force && modelCatalogStore.snapshot.loaded && elapsed < MODEL_CATALOG_REFRESH_MIN_INTERVAL_MS) {
+        scheduleModelCatalogRefresh(t, MODEL_CATALOG_REFRESH_MIN_INTERVAL_MS - elapsed);
+        return Promise.resolve(modelCatalogStore.snapshot);
+      }
+      if (!force && modelCatalogStore.snapshot.loaded) return Promise.resolve(modelCatalogStore.snapshot);
+      return startModelCatalogLoad(t);
+    }
+
+    function isModelCatalogRefreshMessage(event) {
+      return event.source === window
+        && event.data
+        && event.data.type === MODEL_CATALOG_REFRESH_MESSAGE
+        && event.data.namespace === NAMESPACE;
+    }
+
+    function notifyModelCatalogRefresh() {
+      window.postMessage({ type: MODEL_CATALOG_REFRESH_MESSAGE, namespace: NAMESPACE }, window.location.origin);
+    }
+
+    function installModelCatalogRefreshBridge(ctx, t) {
+      const onMessage = event => {
+        if (!isModelCatalogRefreshMessage(event)) return;
+        scheduleModelCatalogRefresh(t);
+      };
+      const onFocus = () => notifyModelCatalogRefresh();
+      window.addEventListener('message', onMessage);
+      window.addEventListener('focus', onFocus);
+      const remote = safeService(ctx, 'remote');
+      const remoteDisposers = [];
+      if (remote && typeof remote.$on === 'function') {
+        for (const eventName of [
+          'settings/document-updated',
+          'llm/models-updated',
+          'llm/adapters-updated',
+          'credentials/record-updated',
+          'credentials/reference-updated',
+        ]) {
+          try {
+            const dispose = remote.$on(eventName, notifyModelCatalogRefresh);
+            if (typeof dispose === 'function') remoteDisposers.push(dispose);
+          } catch (error) {
+            // The focus refresh remains available when an optional event bridge is absent.
+          }
+        }
+      }
+      const disposeConnection = ctx.on('connection/reset', notifyModelCatalogRefresh);
+      return () => {
+        window.removeEventListener('message', onMessage);
+        window.removeEventListener('focus', onFocus);
+        for (const dispose of remoteDisposers) dispose();
+        if (typeof disposeConnection === 'function') disposeConnection();
+        if (modelCatalogStore.refreshTimer !== null) {
+          clearTimeout(modelCatalogStore.refreshTimer);
+          modelCatalogStore.refreshTimer = null;
+        }
+        if (modelCatalogStore.controller) modelCatalogStore.controller.abort();
+        modelCatalogStore.inFlight = null;
+        modelCatalogStore.controller = null;
+      };
     }
 
     function normalizeSettings(value) {
@@ -2999,7 +3185,7 @@ window.__ModuleLoader__.load({
       ]));
     }
 
-    function normalizeAllowedModelRoutes(value) {
+    function normalizeAllowedModelRoutes(value, { legacy = false } = {}) {
       if (!Array.isArray(value)) return [];
       const routes = new Map();
       for (const item of value) {
@@ -3009,11 +3195,40 @@ window.__ModuleLoader__.load({
         const taskTypes = TASK_TYPES.filter(taskType => Array.isArray(item.taskTypes) && item.taskTypes.includes(taskType));
         if (!provider || !model || !taskTypes.length) continue;
         const key = JSON.stringify([provider, model]);
+        const name = typeof item.name === 'string' && item.name.trim() ? item.name.trim() : model;
+        const authorized = legacy ? item.authorized !== false : item.authorized === true;
+        const unavailable = item.unavailable === true;
+        const authorizationReason = typeof item.authorizationReason === 'string' && item.authorizationReason.trim()
+          ? item.authorizationReason.trim()
+          : authorized ? unavailable ? 'catalog_unavailable' : 'allowed' : 'not_allowed';
         const current = routes.get(key);
+        if (!current) {
+          routes.set(key, {
+            provider,
+            model,
+            name,
+            taskTypes,
+            authorized,
+            unavailable,
+            authorizationReason,
+          });
+          continue;
+        }
+        const nextAuthorized = current.authorized && authorized;
+        const nextUnavailable = current.unavailable || unavailable;
+        const reason = !nextAuthorized
+          ? current.authorized ? authorizationReason : current.authorizationReason
+          : nextUnavailable
+            ? current.unavailable ? current.authorizationReason : authorizationReason
+            : 'allowed';
         routes.set(key, {
           provider,
           model,
-          taskTypes: current ? TASK_TYPES.filter(taskType => current.taskTypes.includes(taskType) || taskTypes.includes(taskType)) : taskTypes,
+          name: current.name || name,
+          taskTypes: TASK_TYPES.filter(taskType => current.taskTypes.includes(taskType) || taskTypes.includes(taskType)),
+          authorized: nextAuthorized,
+          unavailable: nextUnavailable,
+          authorizationReason: reason,
         });
       }
       return [...routes.values()];
@@ -3037,9 +3252,43 @@ window.__ModuleLoader__.load({
       }
     }
 
-    function allowedModelsForTaskType(routes, taskType) {
+    function modelRoutesForTaskType(routes, taskType) {
       return (Array.isArray(routes) ? routes : []).filter(route =>
         Array.isArray(route.taskTypes) && route.taskTypes.includes(taskType));
+    }
+
+    function isModelRouteSelectable(route) {
+      return Boolean(route && route.authorized === true && route.unavailable !== true);
+    }
+
+    function modelRouteForDefault(routes, taskType, selection) {
+      const selectedValue = modelDefaultValue(selection);
+      return selectedValue
+        ? modelRoutesForTaskType(routes, taskType).find(route => modelDefaultValue(route) === selectedValue)
+        : null;
+    }
+
+    function modelRouteDisplayName(route) {
+      return `${route.provider} / ${route.name || route.model}`;
+    }
+
+    function modelRouteStatusLabel(t, route) {
+      const labels = [];
+      if (!route.authorized) labels.push(translate(t, 'modelDefaultsUnauthorized'));
+      if (route.unavailable) {
+        const key = route.authorizationReason === 'not_in_catalog'
+          ? 'modelDefaultsNotInCatalog'
+          : route.authorizationReason === 'catalog_unavailable'
+            ? 'modelDefaultsCatalogUnavailable'
+            : 'modelDefaultsUnavailable';
+        labels.push(translate(t, key));
+      }
+      if (!labels.length) labels.push(translate(t, 'modelDefaultsAuthorized'));
+      return labels.join('；');
+    }
+
+    function modelRouteOptionLabel(t, route) {
+      return `${modelRouteDisplayName(route)}（${modelRouteStatusLabel(t, route)}）`;
     }
 
     function isMediaTaskType(value) {
@@ -3613,42 +3862,38 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function TeamModelDefaultsFields({ idPrefix = 'at-model-defaults', value, onChange, disabled = false, t, hint }) {
+    function TeamModelDefaultsFields({ idPrefix = 'at-model-defaults', value, onChange, onValidityChange, disabled = false, t, hint }) {
       const defaults = normalizeModelDefaults(value);
-      const [routes, setRoutes] = React.useState([]);
-      const [loading, setLoading] = React.useState(true);
-      const [loadError, setLoadError] = React.useState('');
-      const [reloadToken, setReloadToken] = React.useState(0);
+      const { routes, failures = [], loading, error: loadError, errorDetail = '' } = React.useSyncExternalStore(
+        subscribeModelCatalog,
+        getModelCatalogSnapshot,
+        getModelCatalogSnapshot,
+      );
+      const validityCallback = React.useRef(onValidityChange);
+      validityCallback.current = onValidityChange;
 
       React.useEffect(() => {
-        let active = true;
-        const requestController = new AbortController();
-        setLoading(true);
-        setLoadError('');
-        postAction('listModelRoutes', {}, t, requestController.signal).then(data => {
-          if (!active || requestController.signal.aborted) return;
-          if (!data || !Array.isArray(data.allowedModels)) {
-            const invalidError = new Error(translate(t, 'error_invalid'));
-            invalidError.code = 'INVALID_RESPONSE';
-            throw invalidError;
-          }
-          setRoutes(normalizeAllowedModelRoutes(data.allowedModels));
-        }).catch(loadErrorValue => {
-          if (!active || requestController.signal.aborted || loadErrorValue.name === 'AbortError') return;
-          setRoutes([]);
-          setLoadError(localizeError(loadErrorValue, t));
-        }).finally(() => {
-          if (active && !requestController.signal.aborted) setLoading(false);
-        });
-        return () => {
-          active = false;
-          requestController.abort();
-        };
-      }, [t, reloadToken]);
+        void refreshModelCatalog(t, { force: true });
+      }, [t]);
 
-      const controlsDisabled = disabled || loading || Boolean(loadError);
+      const selectionsValid = TASK_TYPES.every(taskType => {
+        const selected = defaults[taskType];
+        if (!selected) return true;
+        if (loading || loadError) return false;
+        return isModelRouteSelectable(modelRouteForDefault(routes, taskType, selected));
+      });
+      React.useEffect(() => {
+        if (typeof validityCallback.current === 'function') validityCallback.current(selectionsValid);
+      }, [selectionsValid]);
+
+      const controlsDisabled = disabled || loading;
       const selectDefault = (taskType, nextValue) => {
         if (typeof onChange !== 'function') return;
+        if (nextValue) {
+          const route = modelRoutesForTaskType(routes, taskType)
+            .find(candidate => modelDefaultValue(candidate) === nextValue);
+          if (loadError || !isModelRouteSelectable(route)) return;
+        }
         onChange({
           ...defaults,
           [taskType]: modelDefaultFromValue(nextValue),
@@ -3658,6 +3903,7 @@ window.__ModuleLoader__.load({
       return h('fieldset', {
         className: 'at-model-defaults',
         disabled,
+        'data-model-defaults-valid': selectionsValid ? 'true' : 'false',
         'aria-busy': loading ? true : undefined,
         'aria-labelledby': `${idPrefix}-legend`,
         'aria-describedby': `${idPrefix}-hint`,
@@ -3665,25 +3911,53 @@ window.__ModuleLoader__.load({
         h('legend', { className: 'at-model-defaults-legend', id: `${idPrefix}-legend` }, translate(t, 'teamModelDefaults')),
         h('p', { className: 'at-model-defaults-hint', id: `${idPrefix}-hint` }, hint || translate(t, 'teamModelDefaultsHint')),
         loading ? h('div', { className: 'at-model-defaults-status', role: 'status' }, h(Spinner), translate(t, 'modelDefaultsLoading')) : null,
-        loadError ? h('div', { className: 'at-model-defaults-error', role: 'alert' },
-          h('p', null, `${translate(t, 'modelDefaultsLoadFailed')} ${loadError}`),
-          h(Button, { small: true, icon: 'refresh', onClick: () => setReloadToken(value => value + 1), disabled }, translate(t, 'modelDefaultsRetry')),
+        loadError || failures.length ? h('div', { className: 'at-model-defaults-error', role: 'alert' },
+          loadError
+            ? h('p', null, `${translate(t, 'modelDefaultsLoadFailed')} ${loadError}${errorDetail ? `（${errorDetail}）` : ''}`)
+            : null,
+          failures.length ? h('div', { className: 'at-model-defaults-provider-failures' },
+            h('p', null, translate(t, 'modelDefaultsProviderFailures')),
+            h('ul', null, failures.map(failure => h('li', { key: failure.id },
+              `${failure.name || failure.id}：${failure.message || translate(t, 'modelDefaultsProviderUnavailable')}`))),
+          ) : null,
+          h(Button, {
+            small: true,
+            icon: 'refresh',
+            onClick: () => refreshModelCatalog(t, { force: true }),
+            disabled: disabled || loading,
+          }, translate(t, 'modelDefaultsRetry')),
         ) : null,
-        !loading && !loadError && !routes.length
+        !loading && !loadError && !failures.length && !routes.length
           ? h('p', { className: 'at-model-defaults-status', role: 'status' }, translate(t, 'modelDefaultsEmpty'))
+          : null,
+        !loading && !loadError && !selectionsValid
+          ? h('p', { className: 'at-model-defaults-error', role: 'alert' }, translate(t, 'modelDefaultsSelectionUnavailable'))
           : null,
         h('div', { className: 'at-model-defaults-grid' }, TASK_TYPES.map(taskType => {
           const fieldId = `${idPrefix}-${taskType}`;
-          const available = allowedModelsForTaskType(routes, taskType);
+          const taskRoutes = modelRoutesForTaskType(routes, taskType);
           const selected = defaults[taskType];
           const selectedValue = modelDefaultValue(selected);
-          const selectedAvailable = available.some(route => modelDefaultValue(route) === selectedValue);
-          const showSavedSelection = Boolean(selected) && !loading && !selectedAvailable;
+          const selectedRoute = modelRouteForDefault(routes, taskType, selected);
+          const selectedSelectable = isModelRouteSelectable(selectedRoute);
+          const showSavedSelection = Boolean(selected) && !selectedSelectable;
+          const savedLabel = selected
+            ? selectedRoute
+              ? modelRouteOptionLabel(t, selectedRoute)
+              : `${selected.provider} / ${selected.model}（${translate(t, loading
+                ? 'modelDefaultsSavedPending'
+                : loadError ? 'modelDefaultsSavedUnverified' : 'modelDefaultsSavedUnavailable')}）`
+            : '';
+          const fieldHint = selected
+            ? loadError
+              ? translate(t, 'modelDefaultsSavedUnverifiedHint')
+              : showSavedSelection ? translate(t, 'modelDefaultsCurrentUnavailable') : undefined
+            : undefined;
           return h(Field, {
             key: taskType,
             id: fieldId,
             label: taskTypeLabel(t, taskType),
-            hint: showSavedSelection && !loadError ? translate(t, 'modelDefaultsCurrentUnavailable') : undefined,
+            hint: fieldHint,
           }, h('select', {
             id: fieldId,
             className: 'at-select',
@@ -3693,12 +3967,14 @@ window.__ModuleLoader__.load({
             onChange: event => selectDefault(taskType, event.target.value),
           },
             h('option', { value: '' }, translate(t, 'modelDefaultsAuto')),
-            showSavedSelection ? h('option', { value: selectedValue, disabled: true },
-              `${selected.provider} / ${selected.model}`) : null,
-            available.map(route => h('option', {
-              key: modelDefaultValue(route),
-              value: modelDefaultValue(route),
-            }, `${route.provider} / ${route.model}`)),
+            showSavedSelection ? h('option', { value: selectedValue, disabled: true }, savedLabel) : null,
+            taskRoutes
+              .filter(route => !showSavedSelection || modelDefaultValue(route) !== selectedValue)
+              .map(route => h('option', {
+                key: modelDefaultValue(route),
+                value: modelDefaultValue(route),
+                disabled: Boolean(loadError) || !isModelRouteSelectable(route),
+              }, modelRouteOptionLabel(t, route))),
           ));
         })),
       );
@@ -4758,6 +5034,7 @@ window.__ModuleLoader__.load({
       const [baseRevision, setBaseRevision] = React.useState(team && team.revision ? team.revision : 0);
       const [baseline, setBaseline] = React.useState(() => JSON.stringify(makeTeamDraft(team, experts, copy, idPrefix)));
       const [saving, setSaving] = React.useState(false);
+      const [modelDefaultsValid, setModelDefaultsValid] = React.useState(true);
       const [error, setError] = React.useState('');
       const [fieldErrors, setFieldErrors] = React.useState({});
       const [memberErrors, setMemberErrors] = React.useState({});
@@ -4912,6 +5189,10 @@ window.__ModuleLoader__.load({
       const save = async event => {
         event.preventDefault();
         if (savingRef.current || conflict) return;
+        if (!modelDefaultsValid) {
+          setError(translate(t, 'modelDefaultsSelectionUnavailable'));
+          return;
+        }
         if (!validate()) return;
         const payload = teamDraftPayload(draft);
         savingRef.current = true;
@@ -5005,6 +5286,7 @@ window.__ModuleLoader__.load({
             idPrefix: `${idPrefix}-model-defaults`,
             value: draft.modelDefaults,
             onChange: value => updateField('modelDefaults', value),
+            onValidityChange: setModelDefaultsValid,
             disabled: saving,
             t,
           }),
@@ -5149,7 +5431,7 @@ window.__ModuleLoader__.load({
           h(FormError, { message: error, docked: true }),
           h('div', { className: 'at-form-actions' },
             h(Button, { onClick: requestClose, disabled: saving }, translate(t, 'cancel')),
-            h(Button, { type: 'submit', variant: 'primary', busy: saving, disabled: conflict }, saving ? translate(t, 'saving') : translate(t, 'save')),
+            h(Button, { type: 'submit', variant: 'primary', busy: saving, disabled: conflict || !modelDefaultsValid }, saving ? translate(t, 'saving') : translate(t, 'save')),
           ),
         ),
       )), customExpertOpen ? h(CustomExpertDialog, {
@@ -7586,6 +7868,7 @@ window.__ModuleLoader__.load({
       const [draft, setDraft] = React.useState(projectDefaults);
       const [baseline, setBaseline] = React.useState(projectSignature);
       const [saving, setSaving] = React.useState(false);
+      const [modelDefaultsValid, setModelDefaultsValid] = React.useState(true);
       const [error, setError] = React.useState('');
       const [saved, setSaved] = React.useState(false);
       const savingRef = React.useRef(false);
@@ -7613,6 +7896,10 @@ window.__ModuleLoader__.load({
 
       const save = async () => {
         if (savingRef.current || busy || disabled || typeof onUpdateModelDefaults !== 'function') return;
+        if (!modelDefaultsValid) {
+          setError(translate(t, 'modelDefaultsSelectionUnavailable'));
+          return;
+        }
         const normalized = normalizeModelDefaults(draft);
         const nextSignature = JSON.stringify(normalized);
         savingRef.current = true;
@@ -7646,6 +7933,7 @@ window.__ModuleLoader__.load({
             setError('');
             setSaved(false);
           },
+          onValidityChange: setModelDefaultsValid,
           disabled: pending || disabled,
           t,
         }),
@@ -7655,7 +7943,7 @@ window.__ModuleLoader__.load({
           h(Button, {
             variant: 'primary',
             busy: pending,
-            disabled: pending || disabled,
+            disabled: pending || disabled || !modelDefaultsValid,
             onClick: save,
           }, saving ? translate(t, 'saving') : translate(t, 'save')),
         ),
@@ -8579,6 +8867,7 @@ window.__ModuleLoader__.load({
 
         ctx.effect(() => () => disposeLocale());
         ctx.effect(() => () => controller.dispose());
+        ctx.effect(() => installModelCatalogRefreshBridge(ctx, t));
         ctx.effect(() => {
           const style = document.createElement('style');
           style.setAttribute('data-dsh-agent-team', '');
