@@ -117,6 +117,7 @@ class FakeWorkspace {
 
   async attachSession(sessionId) {
     this.attachCalls.push(sessionId)
+    if (this.attachError !== undefined) throw this.attachError
     if (!this.sessionIds.includes(sessionId)) this.sessionIds.push(sessionId)
   }
 
@@ -130,7 +131,8 @@ class FakeWorkspaceRegistry {
     this.workspaces = rows.map(row => row instanceof FakeWorkspace ? row : new FakeWorkspace(row))
     this.options = options
     this.archivedSessionIds = [...(options.archivedSessionIds ?? [])]
-    this.calls = { list: 0, get: 0, resolveByPath: 0, create: 0 }
+    this.deletedWorkspaceIds = []
+    this.calls = { list: 0, get: 0, resolveByPath: 0, create: 0, delete: 0 }
   }
 
   list() {
@@ -168,6 +170,16 @@ class FakeWorkspaceRegistry {
     })
     this.workspaces.unshift(workspace)
     return workspace
+  }
+
+  async delete(id) {
+    this.calls.delete += 1
+    if (this.options.deleteError !== undefined) throw this.options.deleteError
+    const index = this.workspaces.findIndex(workspace => workspace.id === id)
+    if (index < 0) return false
+    this.deletedWorkspaceIds.push(id)
+    this.workspaces.splice(index, 1)
+    return true
   }
 }
 
@@ -447,7 +459,7 @@ class FakeSubagents {
   async startActivation(spec) {
     const childId = randomUUID()
     this.parents.set(childId, spec.parent.id)
-    const child = createAgent(this.ctx, childId, spec.parent.model.current(), undefined, {
+    const child = createAgent(this.ctx, childId, spec.parent.model.current(), spec.cwd, {
       parentSession: spec.parent.id,
       origin: 'subagent',
     })
@@ -456,7 +468,7 @@ class FakeSubagents {
     const result = new Promise((res, rej) => { resolve = res; reject = rej })
     const activation = {
       childId,
-      name: `member-${childId}`,
+      name: spec.name ?? `member-${childId}`,
       result,
       disposed: false,
       resolve(value) { resolve(value) },

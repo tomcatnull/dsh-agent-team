@@ -1,6 +1,6 @@
 {
   "name": "dsh-agent-team",
-  "version": "1.5.2",
+  "version": "1.6.0",
   "private": true,
   "description": "DSH 智能体团队项目协作与验收工作台，集成 Agency 专家库",
   "license": "Apache-2.0",

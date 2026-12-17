@@ -113,7 +113,7 @@
 
 - **存储位置：** 预设团队来自代码常量；自定义团队、自定义专家、项目团队关联、团队快照与 persona 快照保存在现有 DSH Storage KV `dsh_agent_team` 单元的 global state 中。`customTeams` 与 `customExperts` 为独立数组，旧 `version=1` 数据缺少字段时按空数组/空值读取，不主动改写。
 - **读取视图：** GET 状态返回 `presetTeams`、`customTeams`、`customExperts`；专家列表 `experts` 是 Agency 导入专家与本地自定义专家的合并视图。底层 `experts` 仍只保存 Agency 数据，避免同步覆盖自定义专家。
-- **接口与工具：** HTTP actions 包括 `createCustomTeam`、`updateCustomTeam`、`deleteCustomTeam`、`createCustomExpert`、`updateCustomExpert`、`deleteCustomExpert`、`applyTeam`；模型工具包括 `team_list_teams`、`team_save_team`、`team_delete_team`、`team_save_custom_expert`、`team_delete_custom_expert`、`team_apply_team`。
+- **接口与工具：** HTTP actions 包括 `createCustomTeam`、`updateCustomTeam`、`deleteCustomTeam`、`createCustomExpert`、`updateCustomExpert`、`deleteCustomExpert`、`applyTeam`、`inspectProjectMigration`、`migrateProjectDirectory`、`rollbackProjectMigration`；模型工具包括 `team_list_teams`、`team_save_team`、`team_delete_team`、`team_save_custom_expert`、`team_delete_custom_expert`、`team_apply_team`。
 - **使用限制：** 预设团队只读；自定义团队至少 1 名成员且不可重复引用同一位专家。persona 不能扩展权限或改变任务执行策略；团队与自定义专家仍仅保存在当前 DSH profile，不跨设备同步。
 
 | 对象 | 服务端限制 |
@@ -132,6 +132,48 @@
 - **去重规则：** 以 `workspaceId + canonical path` 为组合键。重复导入相同项目时不会重复创建项目，已有项目及其负责人、任务和验收数据保持不变。
 - **副作用边界：** 导入只写入插件内的项目元数据，不复制、移动或改写目录文件，也不迁移旧 Session 或原生 Team Tasks。默认不启动负责人；仅在导入时勾选 **导入后启动负责人**，才会按创建项目流程启动负责人。需要继续协作时，可从项目卡片或详情打开负责人会话。
 - **失败处理：** 单个目录不存在、不可读、无访问权限或不是目录时，会显示该项失败原因，其他可导入项仍可成功；修正路径或权限后可重新导入。重复项会按去重规则跳过，不会覆盖已有项目。
+
+## 迁移项目目录
+
+已有项目需要更换协作目录时，可在项目详情中使用 **迁移目录**。迁移创建的是一个**副本项目**，不会移动、复制或改写源目录或目标目录中的文件；文件内容仍需用户自行同步。迁移也不会复制旧 Session 的对话历史。
+
+### 迁移结果
+
+- **源项目：** 状态变为 `paused`，`autoAdvance=false`，并写入 `directoryMigration.state='superseded'` 与 `migratedToProjectId`。源项目保留原目录、负责人 Session、原生任务和验收数据，仅供只读查看；所有项目写入口和自动推进都会拒绝或跳过它。
+- **副本项目：** 先以内部 `staging` 状态准备，成功后变为 `ready` 并出现在工作台。副本使用新项目 ID、新负责人 Session 和新成员 owner Session，`autoAdvance=false`；成员任务工作 Session 留空，后续派发时按现有机制新建。
+- **Workspace：** 目标目录已有且未被其他项目占用的 DSH Workspace 会复用；否则创建新的 Workspace 注册。源 Workspace 不受影响。
+- **团队与验收：** 团队关联、团队快照、成员身份与 persona、模型默认值、任务类型、优先级、模型路由、验收清单、证据、反馈和历史活动会保留。交付报告保存在迁移记录的 `sourceReport` 中；只有源项目所有原生任务都通过完成门禁时，报告才会作为副本的当前报告带入。
+- **原生任务：** 旧任务 ID 会映射到副本任务板中的新 ID，依赖关系按映射重放。`pending` 保持待办；`in_progress` 重置为 `pending`；`deleted` 不复制。`completed` 只有在原生已完成、验收项非空且全部完成、负责人审核 `approved`、并且所有依赖也通过同一门禁时才保留完成，其余重置为 `pending`。旧任务的工作 Session 不复制。
+
+### 预检与错误
+
+迁移前会检查目录、Workspace、项目和负责人状态。领域预检返回 `canMigrate` 与 `blockers`，不会创建 Workspace 或修改项目。常见错误码如下：
+
+| 错误码 | 含义 |
+| --- | --- |
+| `TARGET_DIRECTORY_UNCHANGED` | 目标目录与源目录相同 |
+| `TARGET_DIRECTORY_NOT_WRITABLE` | 目标目录不可写 |
+| `TARGET_PROJECT_EXISTS` | 目标目录或 Workspace 已被其他项目占用 |
+| `PROJECT_RUNNING` | 源项目负责人正在运行 |
+| `SOURCE_ARCHIVED` | 源项目已归档，且未显式允许归档源迁移 |
+| `MIGRATION_IN_PROGRESS` | 同一源项目已有另一迁移正在执行 |
+| `PROJECT_MIGRATION_LOCKED` | 源项目已完成迁移，不能再次迁移 |
+| `PROJECT_ALREADY_MIGRATED` | 目标项目本身已经是目录迁移副本 |
+| `PROJECT_DIRECTORY_IMMUTABLE` | 项目已绑定 Workspace 或 Session，不能直接用 `updateProject(directory)` 改目录 |
+| `SESSION_CLONE_FAILED` / `WORKSPACE_ATTACH_FAILED` | 新 Session 或 Workspace 挂接失败，迁移会回滚 |
+| `MIGRATION_ID_CONFLICT` / `MIGRATION_NOT_FOUND` | 迁移幂等 ID 或回滚目标不匹配 |
+| `MIGRATION_ALREADY_ACTIVATED` | 副本已启动或已写入，不能回滚 |
+
+重复提交相同 `migrationId` 和相同参数会复用同一次迁移结果；同 ID 不同参数返回 `MIGRATION_ID_CONFLICT`。迁移失败会尽量回滚项目、任务元数据和本次新建的 Workspace 注册。
+
+### 回滚与边界
+
+- 副本启动前可回滚。回滚恢复源项目状态并移除副本项目；只删除本次新建的 Workspace 注册，复用已有 Workspace 会保留。
+- 回滚不删除已经生成的 Session 日志，结果中会返回 `Migration created Session logs that were retained: ...` 警告；Workspace 注册删除失败也会作为警告返回，不会伪装成完全清理成功。
+- 副本启动后状态变为 `active` / `directoryMigration.state='activated'`，此时拒绝回滚，返回 `MIGRATION_ALREADY_ACTIVATED`。
+- 只有实际成功的写操作才会激活副本；失败、未授权或启动失败的操作不会激活副本，仍保持 `ready` 与 `rollbackAvailable=true`。
+- `updateProject(directory)` 只对完全未启动、未绑定 Workspace 且没有任何负责人或成员 Session 的项目保留原行为；一旦绑定，应使用目录迁移创建副本。
+- 目录迁移是用户操作，仅通过 Host/HTTP action `inspectProjectMigration`、`migrateProjectDirectory`、`rollbackProjectMigration` 提供，不新增智能体写工具。
 
 ## 侧栏团队与设置
 
@@ -261,6 +303,7 @@
 - 项目成员管理仅支持添加或通过应用团队扩充，不支持逐个移除；旧通用执行者按迁移规则移除，退役预设成员在任务安全迁移后由版本同步移除；自定义团队模板的成员可在编辑器中调整。
 - Agency 专家元数据与中文 persona 已内置，不依赖安装 Agency 插件；Agency 插件仅用于后续元数据同步，同步或 persona 服务不可用时保留内置数据与团队能力。
 - 工作台不提供删除项目、任务或成员的入口；自定义团队与自定义专家可在团队库/专家库删除，任务删除仅通过模型工具 `team_update_task` 的 `delete` 操作执行。UI 没有重命名或归档项目入口。
+- 项目目录迁移创建副本项目，不移动或复制目录文件，也不复制 Session 历史；源项目迁移后暂停只读，副本启动前才可回滚。已绑定 Workspace 或 Session 的项目不能通过 `updateProject(directory)` 直接改目录。
 - 验收标准在新建任务时录入，任务详情中的清单用于提交验收前勾选；UI 未设置验收项时显示“未设置验收项”。
 - **完成门禁：** 任务只有同时满足原生状态 `completed`、验收项非空且全部 `done`、负责人审核 `approved` 三个条件，工作台才显示并统计为已完成；仅原生完成或提交验收都不算完成。
 - 提交验收时，`criteriaIds` 必须覆盖全部验收项，且至少提供一条非空证据；审核通过仅在 `reviewStatus=pending` 且验收完整时触发原生任务完成，退回会设为 `changes_requested`。审核通过前验收不完整返回 `ACCEPTANCE_INCOMPLETE`。

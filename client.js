@@ -150,6 +150,20 @@ window.__ModuleLoader__.load({
       INVALID_RESPONSE: 'error_invalid',
       REFRESH_FAILED: 'error_refresh_failed',
       WORKSPACE_REGISTRY_UNAVAILABLE: 'error_workspace_registry_unavailable',
+      TARGET_DIRECTORY_UNCHANGED: 'migrationErrorTargetUnchanged',
+      TARGET_PROJECT_EXISTS: 'migrationErrorTargetDuplicate',
+      TARGET_DIRECTORY_NOT_WRITABLE: 'migrationErrorTargetNotWritable',
+      PROJECT_RUNNING: 'migrationErrorRunning',
+      SOURCE_ARCHIVED: 'migrationErrorArchived',
+      MIGRATION_IN_PROGRESS: 'migrationErrorInProgress',
+      PROJECT_MIGRATION_LOCKED: 'migrationErrorLocked',
+      PROJECT_ALREADY_MIGRATED: 'migrationErrorAlreadyMigrated',
+      PROJECT_DIRECTORY_IMMUTABLE: 'migrationReadOnlyAction',
+      SESSION_CLONE_FAILED: 'migrationErrorSessionClone',
+      WORKSPACE_ATTACH_FAILED: 'migrationErrorWorkspaceAttach',
+      MIGRATION_ALREADY_ACTIVATED: 'migrationErrorRollbackUnavailable',
+      MIGRATION_ID_CONFLICT: 'migrationErrorInProgress',
+      MIGRATION_NOT_FOUND: 'error_not_found',
       STORAGE_STATE_INVALID: 'error_storage_state_invalid',
       STORE_CLOSED: 'error_store_closed',
       INTERNAL: 'error_general',
@@ -336,6 +350,83 @@ window.__ModuleLoader__.load({
       importInspectReason: '原因',
       importWorkspaceId: 'Workspace ID',
       importWorkspaceNotFound: 'Workspace 不存在或已被移除，请刷新后重试。',
+      projectMigrateDirectory: '迁移目录',
+      projectDirectoryMigrationHint: '目录创建后不直接修改；已启动项目请使用迁移创建副本。',
+      migrationTitle: '迁移项目目录',
+      migrationSubtitle: '创建新目录副本项目，并暂停旧项目为只读。不会移动或修改原目录文件。',
+      migrationSourceDirectory: '当前目录',
+      migrationTargetDirectory: '目标目录',
+      migrationPreflightTitle: '迁移预检',
+      migrationExistingProject: '已关联项目',
+      migrationRunningState: '负责人运行状态',
+      migrationRunning: '运行中',
+      migrationNotRunning: '未运行',
+      migrationArchivedState: '归档状态',
+      migrationYes: '是',
+      migrationNo: '否',
+      migrationTaskCount: '任务数量',
+      migrationWarnings: '警告',
+      migrationBlockers: '阻塞项',
+      migrationNoWarnings: '无警告',
+      migrationNoBlockers: '无阻塞项',
+      migrationTargetDuplicate: '目标目录已关联其他项目，请选择新目录。',
+      migrationProjectRunning: '项目正在运行，请先停止负责人后再迁移。',
+      migrationProjectArchived: '已归档项目不能迁移。',
+      migrationPreflightRequired: '请先校验目标目录。',
+      migrationPreflightBlocked: '预检发现阻塞项，请处理后重试。',
+      migrationContinue: '下一步：确认迁移',
+      migrationBackEdit: '返回修改目录',
+      migrationConfirmTitle: '确认迁移限制',
+      migrationConfirmHint: '请逐项确认以下限制；只有全部勾选后才能开始。',
+      migrationConfirmNoFiles: '不会移动、删除或修改原目录中的文件；迁移只创建新的副本项目。',
+      migrationConfirmProjects: '将创建新项目；旧项目会暂停并变为只读，不能启动、派发、审核或继续写入。',
+      migrationConfirmTaskIds: '新项目的任务 ID 会变化；已删除任务不会复制。',
+      migrationConfirmTaskStates: 'in_progress 任务和尚未验收完成的 completed 任务会重置为 pending。',
+      migrationConfirmContext: '不继承对话上下文；保留项目、成员和任务元数据。',
+      migrationStart: '开始迁移',
+      migrationMigrating: '正在迁移…',
+      migrationProgress: '正在创建副本项目并重映射任务，请勿关闭此窗口。',
+      migrationSuccessTitle: '迁移完成',
+      migrationSourceProjectId: '源项目 ID',
+      migrationTargetProjectId: '副本项目 ID',
+      migrationMigrationId: '迁移 ID',
+      migrationTaskMapCount: '任务映射数量',
+      migrationSessionMapCount: '会话映射数量',
+      migrationNormalizedTaskIds: '已重置任务 ID',
+      migrationRollbackAvailable: '可撤销',
+      migrationOpenCopy: '打开副本项目',
+      migrationOpenSource: '打开原项目',
+      migrationRollback: '撤销迁移',
+      migrationRollbackConfirmTitle: '撤销目录迁移？',
+      migrationRollbackConfirmMessage: '将删除副本项目并恢复源项目；已删除任务无法恢复。此操作只影响本次迁移。',
+      migrationRollbackConfirm: '确认撤销',
+      migrationRollingBack: '正在撤销…',
+      migrationRolledBackTitle: '迁移已撤销',
+      migrationRolledBackMessage: '副本项目已删除，源项目已恢复。',
+      migrationDone: '完成',
+      migrationReadOnlyNotice: '已迁移至 {target}。原项目已暂停，仅供只读查看。',
+      migrationCopyNotice: '迁移副本。项目、成员和任务元数据已复制；对话上下文未继承。',
+      migrationBadgeSource: '已迁移',
+      migrationBadgeCopy: '迁移副本',
+      migrationBadgePreparing: '迁移准备中',
+      migrationBadgeStaging: '迁移副本（准备中）',
+      migrationReadOnlyAction: '该项目已迁移或正在准备，写操作已禁用。请打开副本项目继续。',
+      migrationReadOnlyTaskHint: '原项目已暂停，任务仅供只读查看；请打开迁移副本继续操作。',
+      migrationErrorInProgress: '该项目已有目录迁移正在进行，请等待完成或撤销后重试。',
+      migrationErrorRunning: '项目仍在运行，请先停止负责人后再迁移。',
+      migrationErrorTargetDuplicate: '目标目录已关联其他项目，请选择新的目录。',
+      migrationErrorAlreadyMigrated: '项目已迁移，请打开副本项目继续。',
+      migrationErrorArchived: '已归档项目不能迁移。',
+      migrationErrorRollbackUnavailable: '本次迁移当前不可撤销。',
+      migrationErrorConfirmRequired: '需要明确确认任务状态变化后才能迁移。',
+      migrationErrorInvalidTarget: '目标目录无效或不可访问，请重新选择。',
+      migrationErrorTargetUnchanged: '目标目录不能与当前项目目录相同，请选择新目录。',
+      migrationErrorTargetNotWritable: '目标目录不可写，请选择有写入权限的新目录。',
+      migrationErrorLocked: '项目迁移正在由其他操作处理，请稍后重试。',
+      migrationErrorSessionClone: '复制项目会话失败，请稍后重试。',
+      migrationErrorWorkspaceAttach: '副本项目接入 Workspace 失败，请稍后重试。',
+      migrationErrorRollbackFailed: '撤销迁移失败，请刷新后重试。',
+      migrationResultNone: '无',
       createTaskTitle: '新建任务',
       addMemberTitle: '添加成员',
       projectNamePlaceholder: '例如：客户端性能优化',
@@ -965,6 +1056,83 @@ window.__ModuleLoader__.load({
       importInspectReason: 'Reason',
       importWorkspaceId: 'Workspace ID',
       importWorkspaceNotFound: 'The Workspace no longer exists. Refresh and try again.',
+      projectMigrateDirectory: 'Migrate directory',
+      projectDirectoryMigrationHint: 'Directories cannot be edited after creation. Started projects must be migrated to a copy.',
+      migrationTitle: 'Migrate project directory',
+      migrationSubtitle: 'Create a project copy in a new directory and pause the original as read-only. No files are moved or modified.',
+      migrationSourceDirectory: 'Current directory',
+      migrationTargetDirectory: 'Target directory',
+      migrationPreflightTitle: 'Migration preflight',
+      migrationExistingProject: 'Linked project',
+      migrationRunningState: 'Lead status',
+      migrationRunning: 'Running',
+      migrationNotRunning: 'Not running',
+      migrationArchivedState: 'Archived',
+      migrationYes: 'Yes',
+      migrationNo: 'No',
+      migrationTaskCount: 'Tasks',
+      migrationWarnings: 'Warnings',
+      migrationBlockers: 'Blockers',
+      migrationNoWarnings: 'No warnings',
+      migrationNoBlockers: 'No blockers',
+      migrationTargetDuplicate: 'The target directory is linked to another project. Choose a new directory.',
+      migrationProjectRunning: 'The project is running. Stop its lead before migrating.',
+      migrationProjectArchived: 'Archived projects cannot be migrated.',
+      migrationPreflightRequired: 'Inspect the target directory first.',
+      migrationPreflightBlocked: 'Preflight found blockers. Resolve them and retry.',
+      migrationContinue: 'Next: confirm migration',
+      migrationBackEdit: 'Back to directory',
+      migrationConfirmTitle: 'Confirm migration limits',
+      migrationConfirmHint: 'Confirm every limitation below. All items must be checked before migration can start.',
+      migrationConfirmNoFiles: 'No files in the original directory will be moved, deleted, or modified. Migration only creates a new project copy.',
+      migrationConfirmProjects: 'A new project will be created. The original will be paused and read-only: no start, dispatch, review, or further writes.',
+      migrationConfirmTaskIds: 'Task IDs will change in the new project. Deleted tasks will not be copied.',
+      migrationConfirmTaskStates: 'In-progress tasks and completed tasks that have not passed acceptance will be reset to pending.',
+      migrationConfirmContext: 'Conversation context is not inherited. Project, member, and task metadata is preserved.',
+      migrationStart: 'Start migration',
+      migrationMigrating: 'Migrating…',
+      migrationProgress: 'Creating the project copy and remapping tasks. Keep this window open.',
+      migrationSuccessTitle: 'Migration complete',
+      migrationSourceProjectId: 'Source project ID',
+      migrationTargetProjectId: 'Copy project ID',
+      migrationMigrationId: 'Migration ID',
+      migrationTaskMapCount: 'Task mappings',
+      migrationSessionMapCount: 'Session mappings',
+      migrationNormalizedTaskIds: 'Reset task IDs',
+      migrationRollbackAvailable: 'Rollback available',
+      migrationOpenCopy: 'Open project copy',
+      migrationOpenSource: 'Open original project',
+      migrationRollback: 'Roll back migration',
+      migrationRollbackConfirmTitle: 'Roll back directory migration?',
+      migrationRollbackConfirmMessage: 'This deletes the copy and restores the source project. Deleted tasks cannot be recovered. This only affects this migration.',
+      migrationRollbackConfirm: 'Confirm rollback',
+      migrationRollingBack: 'Rolling back…',
+      migrationRolledBackTitle: 'Migration rolled back',
+      migrationRolledBackMessage: 'The copy was deleted and the source project was restored.',
+      migrationDone: 'Done',
+      migrationReadOnlyNotice: 'Migrated to {target}. The original project is paused and read-only.',
+      migrationCopyNotice: 'Migration copy. Project, member, and task metadata was copied; conversation context was not inherited.',
+      migrationBadgeSource: 'Migrated',
+      migrationBadgeCopy: 'Migration copy',
+      migrationBadgePreparing: 'Preparing migration',
+      migrationBadgeStaging: 'Preparing migration copy',
+      migrationReadOnlyAction: 'This project has been migrated or is being prepared. Write actions are disabled. Open the project copy to continue.',
+      migrationReadOnlyTaskHint: 'The original project is paused and read-only. Open the migration copy to continue.',
+      migrationErrorInProgress: 'A directory migration is already in progress for this project. Wait for it to finish or roll it back before retrying.',
+      migrationErrorRunning: 'The project is still running. Stop its lead before migrating.',
+      migrationErrorTargetDuplicate: 'The target directory is linked to another project. Choose a new directory.',
+      migrationErrorAlreadyMigrated: 'The project has already been migrated. Open the project copy to continue.',
+      migrationErrorArchived: 'Archived projects cannot be migrated.',
+      migrationErrorRollbackUnavailable: 'This migration cannot currently be rolled back.',
+      migrationErrorConfirmRequired: 'Confirm the task-state changes before migrating.',
+      migrationErrorInvalidTarget: 'The target directory is invalid or inaccessible. Choose it again.',
+      migrationErrorTargetUnchanged: 'The target directory must differ from the current project directory. Choose a new directory.',
+      migrationErrorTargetNotWritable: 'The target directory is not writable. Choose a new directory with write access.',
+      migrationErrorLocked: 'Another operation is handling this project migration. Please retry shortly.',
+      migrationErrorSessionClone: 'The project session could not be cloned. Please retry shortly.',
+      migrationErrorWorkspaceAttach: 'The project copy could not be attached to a Workspace. Please retry shortly.',
+      migrationErrorRollbackFailed: 'The migration could not be rolled back. Refresh and retry.',
+      migrationResultNone: 'None',
       createTaskTitle: 'New task',
       addMemberTitle: 'Add member',
       projectNamePlaceholder: 'e.g. Client performance improvements',
@@ -1595,6 +1763,16 @@ window.__ModuleLoader__.load({
 .at-auto-advance-panel .at-settings-error{margin-top:12px}
 .at-description{margin:0;color:var(--dsw-alias-label-secondary);white-space:pre-wrap;overflow-wrap:anywhere}
 .at-directory{margin:10px 0 0;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;overflow-wrap:anywhere}
+.at-project-directory-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:18px}
+.at-project-directory-head .at-panel-title{margin:0}
+.at-project-directory-hint{margin:8px 0 0;color:var(--dsw-alias-label-secondary);font-size:12px}
+.at-migration-notice{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:10px 14px;margin:0 0 18px;padding:11px 13px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);font-size:12px;overflow-wrap:anywhere}
+.at-migration-notice-copy{flex:1 1 260px;min-width:0}
+.at-migration-notice-copy p{margin:0}
+.at-migration-notice-copy p+p{margin-top:4px;color:var(--dsw-alias-label-secondary)}
+.at-migration-notice .at-button{flex:0 0 auto;max-width:100%;white-space:normal}
+.at-project-card>.at-migration-notice{margin:12px 0 0}
+.at-drawer-project>.at-migration-notice{margin:0 12px 12px}
 .at-lead-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .at-lead-name{font-weight:650;overflow-wrap:anywhere}
 .at-lead-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
@@ -1689,7 +1867,9 @@ window.__ModuleLoader__.load({
 .at-dialog-backdrop.at-expert-dialog-backdrop{padding:12px}
 .at-dialog.at-expert-dialog{width:min(760px,calc(100vw - 24px))}
 .at-dialog.at-import-dialog{width:min(880px,calc(100vw - 40px));max-height:85vh}
+.at-dialog.at-migration-dialog{width:min(760px,calc(100vw - 40px));max-height:90vh}
 .at-import-dialog-backdrop{padding:20px}
+.at-migration-dialog-backdrop{padding:20px}
 .at-dialog button:focus-visible,.at-dialog input:focus-visible,.at-dialog select:focus-visible,.at-dialog textarea:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
 .at-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:18px}
 .at-dialog-title{margin:0;font-size:18px;font-weight:650}
@@ -1758,6 +1938,29 @@ window.__ModuleLoader__.load({
 .at-import-warning{margin:0;padding:10px 12px;border:1px solid var(--dsw-alias-state-warn-primary);border-radius:9px;color:var(--dsw-alias-state-warn-primary);font-size:12px;overflow-wrap:anywhere}
 .at-import-warning p{margin:0}
 .at-import-warning p+p{margin-top:4px}
+.at-migration-form{display:grid;gap:14px}
+.at-migration-source{padding:10px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;background:var(--dsw-alias-bg-layer-1);font-size:12px}
+.at-migration-source .at-directory{margin-top:4px}
+.at-migration-summary{display:grid;gap:8px;margin:0;padding:12px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-2);font-size:12px}
+.at-migration-summary .at-meta-value{text-align:left;white-space:pre-wrap}
+.at-migration-list{display:grid;gap:6px;margin:6px 0 0;padding-left:18px;color:var(--dsw-alias-label-secondary);font-size:12px;overflow-wrap:anywhere}
+.at-migration-list li{white-space:pre-wrap;overflow-wrap:anywhere}
+.at-migration-blockers{padding:10px 12px;border:1px solid var(--dsw-alias-state-error-primary);border-radius:9px;color:var(--dsw-alias-state-error-primary);font-size:12px}
+.at-migration-blockers p{margin:0}
+.at-migration-blockers p+p{margin-top:4px}
+.at-migration-confirmations{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.at-migration-confirmations .at-check-item{cursor:pointer}
+.at-migration-confirmations .at-check-item:has(input:disabled){cursor:not-allowed}
+.at-migration-progress{display:grid;gap:10px;margin:18px 0;padding:16px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1)}
+.at-migration-progress p{margin:0;color:var(--dsw-alias-label-secondary);font-size:12px}
+.at-progress-indeterminate{height:6px;overflow:hidden;border-radius:999px;background:var(--dsw-alias-bg-layer-2)}
+.at-progress-indeterminate .at-progress-bar{width:35%;animation:at-migration-progress 1.2s ease-in-out infinite}
+.at-migration-result{display:grid;gap:12px}
+.at-migration-result-title{margin:0;font-size:16px;font-weight:650}
+.at-migration-result .at-migration-summary{margin:0}
+.at-migration-result-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:4px}
+.at-migration-id-list{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.at-migration-id-list .at-chip{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px}
 .at-spinner{display:inline-block;flex-shrink:0;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:at-spin .8s linear infinite}
 .at-loading{display:flex;align-items:center;justify-content:center;gap:10px;min-height:240px;color:var(--dsw-alias-label-secondary)}
 .at-sidebar-team-action{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:32px;padding:6px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-weight:600;line-height:1.3;text-align:left;cursor:pointer}
@@ -1971,7 +2174,7 @@ window.__ModuleLoader__.load({
 @media(max-width:1180px){.at-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:980px){.at-project-summary,.at-detail-grid{grid-template-columns:minmax(0,1fr)}.at-detail-header{flex-direction:column}.at-detail-actions{justify-content:flex-start}}
 @media(max-width:980px){.at-team-grid{grid-template-columns:minmax(0,1fr)}}
-    @media(max-width:680px){.at-header{flex-direction:column}.at-header-actions{justify-content:flex-start;width:100%}.at-projects{grid-template-columns:minmax(0,1fr)}.at-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.at-form-grid{grid-template-columns:minmax(0,1fr)}.at-dialog-backdrop{padding:10px}.at-dialog{max-height:calc(100vh - 20px);padding:18px}.at-dialog.at-import-dialog,.at-dialog.at-team-editor,.at-dialog.at-team-library-dialog{width:100vw;max-width:none;height:100dvh;max-height:100dvh;border:0;border-radius:0}.at-import-dialog-backdrop,.at-team-editor-backdrop,.at-team-library-dialog-backdrop{padding:0;align-items:stretch;justify-content:stretch}.at-import-toolbar{grid-template-columns:minmax(0,1fr)}.at-import-filter-row{justify-content:flex-start}.at-import-list{max-height:42vh}.at-import-footer{bottom:-18px;padding-bottom:18px}.at-team-editor-footer{bottom:-18px;padding-bottom:18px}.at-project-footer{align-items:flex-start;flex-direction:column}#at-team-drawer{inset:auto 0 0;bottom:var(--at-drawer-vv-bottom,0);left:var(--at-drawer-vv-left,0);right:0;width:var(--at-drawer-vv-width,auto);max-width:var(--at-drawer-vv-width,100%);box-sizing:border-box;height:fit-content;min-height:0;max-height:82vh;max-height:var(--at-drawer-vv-max-height,82dvh);overflow:hidden;padding-bottom:env(safe-area-inset-bottom,0px);border-right:0;border-top:1px solid var(--dsw-alias-border-l2);border-radius:14px 14px 0 0;animation-name:at-sheet-in}#at-team-drawer .at-drawer-body{flex:0 1 auto;min-height:0;overflow-y:auto}.at-settings-row,.at-drawer-wide .at-settings-row{grid-template-columns:minmax(0,1fr)}.at-settings-control{width:100%;max-width:360px}.at-expert-grid,.at-expert-filters,.at-source-options,.at-team-grid{grid-template-columns:minmax(0,1fr)}.at-expert-library-head,.at-team-library-head{flex-direction:column}.at-expert-library-head .at-button,.at-team-library-head .at-button{width:100%}.at-team-member-editor-head{align-items:flex-start;flex-direction:column}.at-apply-result-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:680px){.at-header{flex-direction:column}.at-header-actions{justify-content:flex-start;width:100%}.at-projects{grid-template-columns:minmax(0,1fr)}.at-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.at-form-grid{grid-template-columns:minmax(0,1fr)}.at-dialog-backdrop{padding:10px}.at-dialog{max-height:calc(100vh - 20px);padding:18px}.at-dialog.at-import-dialog,.at-dialog.at-migration-dialog,.at-dialog.at-team-editor,.at-dialog.at-team-library-dialog{width:100vw;max-width:none;height:100dvh;max-height:100dvh;border:0;border-radius:0}.at-import-dialog-backdrop,.at-migration-dialog-backdrop,.at-team-editor-backdrop,.at-team-library-dialog-backdrop{padding:0;align-items:stretch;justify-content:stretch}.at-import-toolbar{grid-template-columns:minmax(0,1fr)}.at-import-filter-row{justify-content:flex-start}.at-import-list{max-height:42vh}.at-import-footer{bottom:-18px;padding-bottom:18px}.at-team-editor-footer{bottom:-18px;padding-bottom:18px}.at-project-footer{align-items:flex-start;flex-direction:column}#at-team-drawer{inset:auto 0 0;bottom:var(--at-drawer-vv-bottom,0);left:var(--at-drawer-vv-left,0);right:0;width:var(--at-drawer-vv-width,auto);max-width:var(--at-drawer-vv-width,100%);box-sizing:border-box;height:fit-content;min-height:0;max-height:82vh;max-height:var(--at-drawer-vv-max-height,82dvh);overflow:hidden;padding-bottom:env(safe-area-inset-bottom,0px);border-right:0;border-top:1px solid var(--dsw-alias-border-l2);border-radius:14px 14px 0 0;animation-name:at-sheet-in}#at-team-drawer .at-drawer-body{flex:0 1 auto;min-height:0;overflow-y:auto}.at-settings-row,.at-drawer-wide .at-settings-row{grid-template-columns:minmax(0,1fr)}.at-settings-control{width:100%;max-width:360px}.at-expert-grid,.at-expert-filters,.at-source-options,.at-team-grid{grid-template-columns:minmax(0,1fr)}.at-expert-library-head,.at-team-library-head{flex-direction:column}.at-expert-library-head .at-button,.at-team-library-head .at-button{width:100%}.at-team-member-editor-head{align-items:flex-start;flex-direction:column}.at-apply-result-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.at-progress-bar,.at-drawer,.at-drawer-project-chevron,.at-switch-track,.at-switch-thumb{transition:none}.at-drawer{animation:none}.at-spinner{animation:none}}
 @media(max-width:680px){.at-dialog-footer{bottom:-18px;padding-bottom:18px}.at-form-error{bottom:80px}}
 @media(max-width:680px){.at-model-defaults-grid{grid-template-columns:minmax(0,1fr)}.at-model-defaults-footer{align-items:flex-start;flex-direction:column}.at-model-defaults-footer .at-button{width:100%}}
@@ -1980,6 +2183,7 @@ window.__ModuleLoader__.load({
 @media(max-width:680px){.at-dialog.at-team-preview{width:100vw;max-width:none;height:100dvh;max-height:100dvh;border:0;border-radius:0}.at-team-preview-backdrop{padding:0;align-items:stretch;justify-content:stretch}.at-team-card-members,.at-team-preview-details{grid-template-columns:minmax(0,1fr)}.at-team-preview-summary-row{grid-template-columns:minmax(0,1fr);gap:3px}.at-team-preview-member-head{align-items:flex-start;flex-direction:column}.at-team-preview-member-badges{justify-content:flex-start}.at-team-preview-footer .at-form-actions{width:100%}.at-team-preview-footer .at-button{flex:1 1 auto}}
 @media(max-width:420px){.at-native-state-warning{align-items:stretch;flex-direction:column}.at-native-state-warning .at-button{width:100%}}
 @keyframes at-sheet-in{from{transform:translateY(16px);opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes at-migration-progress{0%{transform:translateX(-110%)}100%{transform:translateX(310%)}}
 @media(max-width:680px){.at-detail-header{flex-direction:column}.at-detail-header .at-detail-actions{justify-content:flex-start}.at-project-summary{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:680px){.at-task-session{align-items:flex-start;flex-direction:column}.at-task-session .at-button{width:100%}}
 @media(max-width:680px){.at-report-head{align-items:flex-start;flex-direction:column}.at-manual-intervention>summary{padding:12px}.at-manual-intervention-body{padding:0 12px 12px}}
@@ -2690,6 +2894,106 @@ window.__ModuleLoader__.load({
       };
     }
 
+    function migrationMessageList(value) {
+      if (!Array.isArray(value)) return [];
+      return value.map(item => {
+        if (typeof item === 'string') return item.trim();
+        if (item && typeof item === 'object') {
+          if (typeof item.message === 'string') return item.message.trim();
+          if (typeof item.reason === 'string') return item.reason.trim();
+          if (typeof item.code === 'string') return item.code.trim();
+        }
+        return '';
+      }).filter(Boolean);
+    }
+
+    function migrationIdList(value) {
+      if (!Array.isArray(value)) return [];
+      return value.map(item => {
+        if (typeof item === 'string' || typeof item === 'number') return String(item);
+        if (item && typeof item === 'object') {
+          if (item.taskId !== undefined && item.taskId !== null) return String(item.taskId);
+          if (item.id !== undefined && item.id !== null) return String(item.id);
+        }
+        return '';
+      }).filter(Boolean);
+    }
+
+    function migrationMapCount(value) {
+      if (Array.isArray(value)) return value.length;
+      if (value && typeof value === 'object') return Object.keys(value).length;
+      return 0;
+    }
+
+    function normalizeProjectMigrationInspection(value) {
+      const source = value && typeof value === 'object' ? value : {};
+      const workspace = source.workspace && typeof source.workspace === 'object' ? source.workspace : {};
+      const sourceProject = source.source && typeof source.source === 'object' ? source.source : {};
+      const tasks = source.tasks && typeof source.tasks === 'object' ? source.tasks : {};
+      const canonicalPath = typeof source.canonicalPath === 'string' ? source.canonicalPath.trim() : '';
+      const taskCount = Number(tasks.total);
+      const archived = typeof sourceProject.archived === 'boolean'
+        ? sourceProject.archived
+        : sourceProject.status === 'archived';
+      return {
+        canonicalPath,
+        workspaceId: typeof workspace.workspaceId === 'string' ? workspace.workspaceId.trim() : '',
+        existingProjectId: source.existingProjectId === undefined ? null : source.existingProjectId,
+        running: sourceProject.running === true,
+        archived,
+        taskCount: Number.isFinite(taskCount) && taskCount >= 0 ? taskCount : 0,
+        warnings: migrationMessageList(source.warnings),
+        blockers: migrationMessageList(source.blockers),
+      };
+    }
+
+    function normalizeProjectMigrationResult(value) {
+      const source = value && typeof value === 'object' ? value : {};
+      return {
+        sourceProjectId: source.sourceProjectId === undefined ? null : source.sourceProjectId,
+        targetProjectId: source.targetProjectId === undefined ? null : source.targetProjectId,
+        workspaceId: typeof source.workspaceId === 'string' ? source.workspaceId.trim() : '',
+        taskMap: source.taskMap && typeof source.taskMap === 'object' ? source.taskMap : {},
+        sessionMap: source.sessionMap && typeof source.sessionMap === 'object' ? source.sessionMap : {},
+        normalizedTaskIds: migrationIdList(source.normalizedTaskIds),
+        warnings: migrationMessageList(source.warnings),
+        rollbackAvailable: source.rollbackAvailable === true,
+      };
+    }
+
+    function createProjectMigrationId() {
+      try {
+        if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID();
+      } catch (error) {
+        // Fall through to a browser-local unique id.
+      }
+      return `migration-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    }
+
+    function projectDirectoryMigration(project) {
+      const migration = project && project.directoryMigration && typeof project.directoryMigration === 'object'
+        ? project.directoryMigration
+        : null;
+      return migration;
+    }
+
+    function isMigrationSourceProject(project) {
+      const migration = projectDirectoryMigration(project);
+      return Boolean(migration && migration.state === 'superseded');
+    }
+
+    function isMigrationCopyProject(project) {
+      const migration = projectDirectoryMigration(project);
+      return Boolean(migration && migration.state !== 'rolled-back'
+        && migration.sourceProjectId !== undefined && migration.sourceProjectId !== null
+        && String(migration.sourceProjectId) !== String(project.id));
+    }
+
+    function isProjectReadOnly(project) {
+      const migration = projectDirectoryMigration(project);
+      return Boolean(migration && ['preparing', 'staging', 'superseded'].includes(migration.state));
+    }
+
     function normalizeImportResults(value) {
       const source = value && typeof value === 'object' ? value : {};
       const results = Array.isArray(source.results) ? source.results.map((item, index) => {
@@ -3009,6 +3313,8 @@ window.__ModuleLoader__.load({
         const actionT = requestTranslate();
         const id = projectId && typeof projectId === 'object' ? projectId.id : projectId;
         if (id === undefined || id === null || id === '') throw new Error(translate(actionT, 'error_invalid_argument'));
+        const project = state.projects.find(item => String(item.id) === String(id));
+        if (isProjectReadOnly(project)) throw new Error(translate(actionT, 'migrationReadOnlyAction'));
         const result = await postAction('startLead', { projectId: id }, actionT);
         const refreshed = await refresh(true);
         if (!refreshed) throw new Error(translate(actionT, 'actionSubmittedRefreshFailed'));
@@ -3785,7 +4091,7 @@ window.__ModuleLoader__.load({
       }, '×'));
     }
 
-    function NativeStateWarning({ project, t, busy, onStartLead }) {
+    function NativeStateWarning({ project, t, busy, onStartLead, readOnly = false }) {
       const [confirming, setConfirming] = React.useState(false);
       const [restarting, setRestarting] = React.useState(false);
       const nativeError = project && project.nativeStateError && typeof project.nativeStateError === 'object'
@@ -3822,7 +4128,7 @@ window.__ModuleLoader__.load({
           'data-native-state-error': typeof nativeError.code === 'string' ? nativeError.code : undefined,
         },
           h('p', { className: 'at-native-state-warning-copy' }, translate(t, 'nativeStateUnavailable')),
-          project.nativeStateRecoverable === true && typeof onStartLead === 'function' ? h(Button, {
+          !readOnly && project.nativeStateRecoverable === true && typeof onStartLead === 'function' ? h(Button, {
             small: true,
             icon: 'play',
             onClick: requestRestart,
@@ -5970,6 +6276,7 @@ window.__ModuleLoader__.load({
       const toggleId = `${detailId}-toggle`;
       const members = Array.isArray(project.members) ? project.members : [];
       const lead = project.lead || null;
+      const readOnly = isProjectReadOnly(project);
       const percent = completionPercent(project.completionRate, counts.total ? (counts.done / counts.total) * 100 : 0);
       const openLead = async () => {
         if (leadBusy) return;
@@ -5984,7 +6291,7 @@ window.__ModuleLoader__.load({
         }
       };
       const restartLead = async () => {
-        if (restartBusy) return;
+        if (restartBusy || readOnly) return;
         setRestartBusy(true);
         setRestartError('');
         try {
@@ -6011,6 +6318,7 @@ window.__ModuleLoader__.load({
           ),
           h('span', { className: 'at-drawer-project-summary' },
             h(Badge, { tone: project.status === 'completed' ? 'success' : project.status === 'paused' ? 'warn' : '' }, projectStatusLabel(t, project.status)),
+            h(ProjectMigrationBadge, { project, t }),
             h(Badge, null, importSourceLabel(t, project.importSource)),
             settings.drawer.showMetrics ? h(React.Fragment, null,
               h('span', null, `${counts.done}/${counts.total}`),
@@ -6019,7 +6327,7 @@ window.__ModuleLoader__.load({
             ) : null,
           ),
         ),
-        h(NativeStateWarning, { project, t, busy: restartBusy, onStartLead: restartLead }),
+        h(NativeStateWarning, { project, t, busy: restartBusy, onStartLead: restartLead, readOnly }),
         restartError ? h('p', { className: 'at-field-error', role: 'alert', style: { margin: '0 12px 12px' } }, restartError) : null,
         expanded ? h('div', { id: detailId, className: 'at-drawer-project-detail', role: 'region', 'aria-labelledby': toggleId },
           h('p', { className: 'at-drawer-project-goal' }, project.goal || '—'),
@@ -7147,6 +7455,377 @@ window.__ModuleLoader__.load({
       );
     }
 
+    function ProjectMigrationBadge({ project, t }) {
+      const migration = projectDirectoryMigration(project);
+      if (!migration) return null;
+      if (isMigrationSourceProject(project)) return h(Badge, { tone: 'warn' }, translate(t, 'migrationBadgeSource'));
+      if (migration.state === 'preparing') return h(Badge, { tone: 'warn' }, translate(t, 'migrationBadgePreparing'));
+      if (!isMigrationCopyProject(project)) return null;
+      const staging = migration.state === 'staging';
+      return h(Badge, { tone: staging ? 'warn' : 'brand' }, translate(t, staging ? 'migrationBadgeStaging' : 'migrationBadgeCopy'));
+    }
+
+    function ProjectMigrationNotice({ project, data, t, onOpenProject }) {
+      const migration = projectDirectoryMigration(project);
+      if (!migration || migration.state === 'rolled-back') return null;
+      const projects = Array.isArray(data && data.projects) ? data.projects : [];
+      if (isMigrationSourceProject(project)) {
+        const targetProjectId = project.migratedToProjectId ?? migration.targetProjectId;
+        const target = projects.find(item => String(item.id) === String(targetProjectId));
+        const targetLabel = target && target.name ? target.name : `#${targetProjectId ?? '—'}`;
+        return h('div', { className: 'at-notice at-migration-notice', role: 'status' },
+          h('div', { className: 'at-migration-notice-copy' },
+            h('p', null, translate(t, 'migrationReadOnlyNotice', { target: targetLabel })),
+            h('p', null, translate(t, 'migrationReadOnlyAction')),
+          ),
+          targetProjectId !== undefined && targetProjectId !== null && typeof onOpenProject === 'function'
+            ? h(Button, { small: true, onClick: () => onOpenProject(targetProjectId) }, translate(t, 'migrationOpenCopy'))
+            : null,
+        );
+      }
+      if (isMigrationCopyProject(project)) {
+        const sourceProjectId = migration.sourceProjectId;
+        return h('div', { className: 'at-notice at-migration-notice', role: 'status' },
+          h('div', { className: 'at-migration-notice-copy' },
+            h('p', null, translate(t, 'migrationBadgeCopy')),
+            h('p', null, translate(t, 'migrationCopyNotice')),
+          ),
+          typeof onOpenProject === 'function'
+            ? h(Button, { small: true, onClick: () => onOpenProject(sourceProjectId) }, translate(t, 'migrationOpenSource'))
+            : null,
+        );
+      }
+      return null;
+    }
+
+    function ProjectMigrationDialog({ t, project, onClose, onMigrate, onRollback, onOpenProject, busy, workspaceService }) {
+      const formId = React.useId();
+      const [directoryInput, setDirectoryInput] = React.useState('');
+      const [inspection, setInspection] = React.useState(null);
+      const [inspectionError, setInspectionError] = React.useState('');
+      const [actionError, setActionError] = React.useState('');
+      const [phase, setPhase] = React.useState('select');
+      const [confirmations, setConfirmations] = React.useState(() => [false, false, false, false, false]);
+      const [migrationId, setMigrationId] = React.useState('');
+      const [result, setResult] = React.useState(null);
+      const [inspecting, setInspecting] = React.useState(false);
+      const [picking, setPicking] = React.useState(false);
+      const [submitting, setSubmitting] = React.useState(false);
+      const [rollingBack, setRollingBack] = React.useState(false);
+      const [confirmingRollback, setConfirmingRollback] = React.useState(false);
+      const [rollbackComplete, setRollbackComplete] = React.useState(false);
+      const mountedRef = React.useRef(true);
+      const submitLockRef = React.useRef(false);
+      const pending = Boolean(busy) || inspecting || picking || submitting || rollingBack;
+      const canPickDirectory = Boolean(workspaceService && typeof workspaceService.pickDirectory === 'function');
+      const confirmationItems = [
+        'migrationConfirmNoFiles',
+        'migrationConfirmProjects',
+        'migrationConfirmTaskIds',
+        'migrationConfirmTaskStates',
+        'migrationConfirmContext',
+      ];
+
+      React.useEffect(() => {
+        mountedRef.current = true;
+        return () => { mountedRef.current = false; };
+      }, []);
+
+      const resetInspection = () => {
+        setInspection(null);
+        setInspectionError('');
+        setActionError('');
+        setConfirmations([false, false, false, false, false]);
+        setMigrationId('');
+      };
+
+      const inspectDirectory = async (rawPath, fromPicker = false) => {
+        if (!fromPicker && pending) return;
+        const directory = String(rawPath || '').trim();
+        if (!directory) {
+          setInspectionError(translate(t, 'importDirectoryRequired'));
+          return;
+        }
+        setInspecting(true);
+        setInspectionError('');
+        setActionError('');
+        setInspection(null);
+        setConfirmations([false, false, false, false, false]);
+        setMigrationId('');
+        try {
+          const data = await postAction('inspectProjectMigration', { projectId: project.id, directory }, t);
+          if (!mountedRef.current) return;
+          const normalized = normalizeProjectMigrationInspection(data);
+          setInspection(normalized);
+          if (normalized.canonicalPath) setDirectoryInput(normalized.canonicalPath);
+        } catch (inspectError) {
+          if (mountedRef.current) setInspectionError(localizeError(inspectError, t));
+        } finally {
+          if (mountedRef.current) setInspecting(false);
+        }
+      };
+
+      const pickDirectory = async () => {
+        if (!canPickDirectory || pending) return;
+        setPicking(true);
+        setInspectionError('');
+        setActionError('');
+        try {
+          const picked = await workspaceService.pickDirectory();
+          if (!mountedRef.current) return;
+          if (typeof picked === 'string' && picked.trim()) {
+            const directory = picked.trim();
+            setDirectoryInput(directory);
+            await inspectDirectory(directory, true);
+          }
+        } catch (pickError) {
+          if (mountedRef.current) setInspectionError(localizeError(pickError, t));
+        } finally {
+          if (mountedRef.current) setPicking(false);
+        }
+      };
+
+      const targetDuplicate = Boolean(inspection && inspection.existingProjectId !== undefined && inspection.existingProjectId !== null
+        && String(inspection.existingProjectId).trim() !== '');
+      const preflightBlockers = inspection ? [
+        ...inspection.blockers,
+        ...(inspection.running ? [translate(t, 'migrationProjectRunning')] : []),
+        ...(inspection.archived ? [translate(t, 'migrationProjectArchived')] : []),
+        ...(targetDuplicate ? [translate(t, 'migrationTargetDuplicate')] : []),
+      ] : [];
+      const canContinue = Boolean(inspection && inspection.canonicalPath && !preflightBlockers.length);
+      const allConfirmed = confirmations.every(Boolean);
+
+      const continueToConfirm = () => {
+        if (pending) return;
+        if (!inspection) {
+          setActionError(translate(t, 'migrationPreflightRequired'));
+          return;
+        }
+        if (!canContinue) {
+          setActionError(translate(t, 'migrationPreflightBlocked'));
+          return;
+        }
+        if (!migrationId) setMigrationId(createProjectMigrationId());
+        setActionError('');
+        setPhase('confirm');
+      };
+
+      const toggleConfirmation = index => {
+        if (pending) return;
+        setConfirmations(current => current.map((checked, itemIndex) => itemIndex === index ? !checked : checked));
+        setActionError('');
+      };
+
+      const startMigration = async () => {
+        if (pending || submitLockRef.current || !inspection || !allConfirmed) return;
+        submitLockRef.current = true;
+        setSubmitting(true);
+        setActionError('');
+        setPhase('running');
+        try {
+          const response = await onMigrate({
+            projectId: project.id,
+            directory: inspection.canonicalPath,
+            migrationId,
+            confirmTaskChanges: true,
+          });
+          if (!mountedRef.current) return;
+          const normalized = normalizeProjectMigrationResult(response);
+          if (normalized.targetProjectId === undefined || normalized.targetProjectId === null) {
+            throw new Error(translate(t, 'error_invalid'));
+          }
+          setResult(normalized);
+          setPhase('success');
+        } catch (migrationError) {
+          if (mountedRef.current) {
+            setActionError(localizeError(migrationError, t));
+            setPhase('confirm');
+          }
+        } finally {
+          submitLockRef.current = false;
+          if (mountedRef.current) setSubmitting(false);
+        }
+      };
+
+      const requestRollback = () => {
+        if (pending || !result || !result.rollbackAvailable || rollbackComplete) return;
+        setActionError('');
+        setConfirmingRollback(true);
+      };
+
+      const confirmRollback = async () => {
+        if (rollingBack || submitLockRef.current) return;
+        submitLockRef.current = true;
+        setRollingBack(true);
+        setActionError('');
+        try {
+          await onRollback({ projectId: result.targetProjectId, migrationId });
+          if (!mountedRef.current) return;
+          setRollbackComplete(true);
+          setConfirmingRollback(false);
+        } catch (rollbackError) {
+          if (mountedRef.current) {
+            setActionError(localizeError(rollbackError, t));
+            setConfirmingRollback(false);
+          }
+        } finally {
+          submitLockRef.current = false;
+          if (mountedRef.current) setRollingBack(false);
+        }
+      };
+
+      const summaryRow = (label, value) => h('div', { className: 'at-meta-row' },
+        h('span', { className: 'at-meta-label' }, label),
+        h('span', { className: 'at-meta-value' }, value));
+      const renderMessages = (label, messages, emptyKey) => h('div', null,
+        h('span', { className: 'at-meta-label' }, label),
+        messages.length
+          ? h('ul', { className: 'at-migration-list' }, messages.map((message, index) => h('li', { key: `${index}:${message}` }, message)))
+          : h('span', { className: 'at-hint' }, translate(t, emptyKey)));
+
+      let body;
+      if (phase === 'running') {
+        body = h('div', { className: 'at-migration-progress', role: 'status', 'aria-live': 'polite' },
+          h('p', null, translate(t, 'migrationMigrating')),
+          h('div', { className: 'at-progress-indeterminate', role: 'progressbar', 'aria-label': translate(t, 'migrationMigrating') },
+            h('div', { className: 'at-progress-bar' })),
+          h('p', null, translate(t, 'migrationProgress')),
+        );
+      } else if (phase === 'success' && result) {
+        const normalizedIds = result.normalizedTaskIds;
+        body = h('div', { className: 'at-migration-result', 'aria-live': 'polite' },
+          h('h3', { className: 'at-migration-result-title' }, translate(t, rollbackComplete ? 'migrationRolledBackTitle' : 'migrationSuccessTitle')),
+          rollbackComplete ? h('p', { className: 'at-hint' }, translate(t, 'migrationRolledBackMessage')) : null,
+          h('dl', { className: 'at-migration-summary' },
+            summaryRow(translate(t, 'migrationSourceProjectId'), String(result.sourceProjectId ?? project.id)),
+            summaryRow(translate(t, 'migrationTargetProjectId'), String(result.targetProjectId ?? '—')),
+            summaryRow(translate(t, 'migrationMigrationId'), migrationId || '—'),
+            summaryRow(translate(t, 'migrationTaskMapCount'), migrationMapCount(result.taskMap)),
+            summaryRow(translate(t, 'migrationSessionMapCount'), migrationMapCount(result.sessionMap)),
+            h('div', { className: 'at-meta-row' },
+              h('span', { className: 'at-meta-label' }, translate(t, 'migrationNormalizedTaskIds')),
+              h('span', { className: 'at-meta-value' }, normalizedIds.length
+                ? h('span', { className: 'at-migration-id-list' }, normalizedIds.map(id => h('span', { className: 'at-chip', key: id }, id)))
+                : translate(t, 'migrationResultNone'))),
+            summaryRow(translate(t, 'migrationRollbackAvailable'),
+              h(Badge, { tone: result.rollbackAvailable && !rollbackComplete ? 'success' : '' },
+                translate(t, result.rollbackAvailable && !rollbackComplete ? 'migrationYes' : 'migrationNo'))),
+          ),
+          renderMessages(translate(t, 'migrationWarnings'), result.warnings, 'migrationNoWarnings'),
+          h(FormError, { message: actionError }),
+          h('div', { className: 'at-migration-result-actions' },
+            rollbackComplete
+              ? h(Button, { onClick: () => onOpenProject(project.id) }, translate(t, 'migrationOpenSource'))
+              : h(Button, {
+                variant: 'primary', disabled: result.targetProjectId === undefined || result.targetProjectId === null,
+                onClick: () => onOpenProject(result.targetProjectId),
+              }, translate(t, 'migrationOpenCopy')),
+            !rollbackComplete && result.rollbackAvailable
+              ? h(Button, { variant: 'danger', onClick: requestRollback, busy: rollingBack }, rollingBack ? translate(t, 'migrationRollingBack') : translate(t, 'migrationRollback'))
+              : null,
+            h(Button, { onClick: onClose, disabled: rollingBack }, translate(t, 'migrationDone')),
+          ),
+        );
+      } else if (phase === 'confirm') {
+        body = h('div', { className: 'at-migration-form' },
+          h('section', { 'aria-labelledby': `${formId}-confirm-title` },
+            h('h3', { className: 'at-panel-title', id: `${formId}-confirm-title` }, translate(t, 'migrationConfirmTitle')),
+            h('p', { className: 'at-hint' }, translate(t, 'migrationConfirmHint')),
+            h('dl', { className: 'at-migration-summary', style: { marginTop: '12px' } },
+              summaryRow(translate(t, 'migrationSourceDirectory'), project.directory || '—'),
+              summaryRow(translate(t, 'migrationTargetDirectory'), inspection.canonicalPath),
+              summaryRow(translate(t, 'migrationTaskCount'), inspection.taskCount),
+            ),
+          ),
+          preflightBlockers.length ? h('div', { className: 'at-migration-blockers', role: 'alert' },
+            h('p', null, translate(t, 'migrationBlockers')),
+            preflightBlockers.map((message, index) => h('p', { key: `${index}:${message}` }, message)),
+          ) : null,
+          h('ul', { className: 'at-migration-confirmations' }, confirmationItems.map((key, index) =>
+            h('li', { key }, h('label', { className: 'at-check-item' },
+              h('input', {
+                type: 'checkbox', checked: confirmations[index], disabled: pending || !canContinue,
+                onChange: () => toggleConfirmation(index),
+              }),
+              h('span', null, translate(t, key)),
+            )))),
+          h(FormError, { message: actionError }),
+          h('div', { className: 'at-form-actions' },
+            h(Button, { onClick: () => { setPhase('select'); setActionError(''); }, disabled: pending }, translate(t, 'migrationBackEdit')),
+            h(Button, {
+              variant: 'primary', onClick: startMigration, busy: submitting,
+              disabled: pending || !canContinue || !allConfirmed,
+            }, submitting ? translate(t, 'migrationMigrating') : translate(t, 'migrationStart')),
+          ),
+        );
+      } else {
+        body = h('div', { className: 'at-migration-form' },
+          h('p', { className: 'at-hint' }, translate(t, 'migrationSubtitle')),
+          h('div', { className: 'at-migration-source' },
+            h('span', { className: 'at-meta-label' }, translate(t, 'migrationSourceDirectory')),
+            h('p', { className: 'at-directory' }, project.directory || '—'),
+          ),
+          h(Field, { id: `${formId}-directory`, label: translate(t, 'migrationTargetDirectory'), error: inspectionError, full: true },
+            h('input', {
+              id: `${formId}-directory`, className: 'at-input', value: directoryInput, disabled: pending,
+              placeholder: translate(t, 'importAbsolutePathPlaceholder'), spellCheck: false, 'data-autofocus': 'true',
+              onChange: event => {
+                setDirectoryInput(event.target.value);
+                resetInspection();
+              },
+            }),
+          ),
+          h('div', { className: 'at-import-local-actions' },
+            canPickDirectory ? h(Button, { icon: 'external', onClick: pickDirectory, busy: picking, disabled: pending },
+              picking ? translate(t, 'importPickingDirectory') : translate(t, 'importPickDirectory')) : null,
+            h(Button, {
+              icon: 'search', onClick: () => inspectDirectory(directoryInput), busy: inspecting,
+              disabled: pending || !directoryInput.trim(),
+            }, inspecting ? translate(t, 'importInspectingDirectory') : translate(t, 'importInspectDirectory')),
+          ),
+          !canPickDirectory ? h('p', { className: 'at-hint' }, translate(t, 'importManualPathHint')) : null,
+          inspection ? h('section', { 'aria-labelledby': `${formId}-preflight-title` },
+            h('h3', { className: 'at-panel-title', id: `${formId}-preflight-title`, style: { marginTop: '18px' } }, translate(t, 'migrationPreflightTitle')),
+            h('dl', { className: 'at-migration-summary' },
+              summaryRow(translate(t, 'importCanonicalPath'), inspection.canonicalPath || '—'),
+              summaryRow(translate(t, 'importWorkspaceId'), inspection.workspaceId || '—'),
+              summaryRow(translate(t, 'migrationExistingProject'), targetDuplicate ? String(inspection.existingProjectId) : translate(t, 'migrationNo')),
+              summaryRow(translate(t, 'migrationRunningState'), translate(t, inspection.running ? 'migrationRunning' : 'migrationNotRunning')),
+              summaryRow(translate(t, 'migrationArchivedState'), translate(t, inspection.archived ? 'migrationYes' : 'migrationNo')),
+              summaryRow(translate(t, 'migrationTaskCount'), inspection.taskCount),
+            ),
+            renderMessages(translate(t, 'migrationWarnings'), inspection.warnings, 'migrationNoWarnings'),
+            preflightBlockers.length ? h('div', { className: 'at-migration-blockers', role: 'alert', style: { marginTop: '10px' } },
+              h('p', null, translate(t, 'migrationBlockers')),
+              preflightBlockers.map((message, index) => h('p', { key: `${index}:${message}` }, message)),
+            ) : null,
+          ) : null,
+          h(FormError, { message: actionError }),
+          h('div', { className: 'at-form-actions' },
+            h(Button, { onClick: onClose, disabled: pending }, translate(t, 'cancel')),
+            h(Button, { variant: 'primary', onClick: continueToConfirm, disabled: pending || !canContinue }, translate(t, 'migrationContinue')),
+          ),
+        );
+      }
+
+      return h(React.Fragment, null,
+        h(Dialog, {
+          title: translate(t, 'migrationTitle'), closeLabel: translate(t, 'close'), onClose, busy: pending,
+          className: 'at-migration-dialog', backdropClassName: 'at-migration-dialog-backdrop', focusKey: phase,
+        }, body),
+        confirmingRollback ? h(ConfirmDialog, {
+          title: translate(t, 'migrationRollbackConfirmTitle'),
+          message: translate(t, 'migrationRollbackConfirmMessage'),
+          confirmLabel: translate(t, 'migrationRollbackConfirm'),
+          cancelLabel: translate(t, 'cancel'),
+          busy: rollingBack,
+          onClose: () => { if (!rollingBack) setConfirmingRollback(false); },
+          onConfirm: confirmRollback,
+        }) : null,
+      );
+    }
+
     function AddMemberDialog({ t, project, experts = [], onClose, onSubmit, busy }) {
       const formId = React.useId();
       const [submitting, setSubmitting] = React.useState(false);
@@ -7480,6 +8159,7 @@ window.__ModuleLoader__.load({
           const percent = completionPercent(project.completionRate, counts.total ? (counts.done / counts.total) * 100 : 0);
           const members = Array.isArray(project.members) ? project.members : [];
           const lead = project.lead || null;
+          const readOnly = isProjectReadOnly(project);
           return h('article', { className: 'at-project-card', key: project.id },
             h('div', { className: 'at-project-card-head' },
               h('h3', { className: 'at-project-name' }, h('button', {
@@ -7487,8 +8167,10 @@ window.__ModuleLoader__.load({
                 'aria-label': `${translate(t, 'openProject')}: ${project.name}`,
               }, project.name)),
               h(Badge, { tone: project.status === 'completed' ? 'success' : project.status === 'paused' ? 'warn' : '' }, projectStatusLabel(t, project.status)),
+              h(ProjectMigrationBadge, { project, t }),
             ),
-            h(NativeStateWarning, { project, t, busy, onStartLead }),
+            h(NativeStateWarning, { project, t, busy, onStartLead, readOnly }),
+            h(ProjectMigrationNotice, { project, data, t, onOpenProject }),
             h('p', { className: 'at-project-goal' }, project.goal || '—'),
             h(Progress, { value: percent, label: translate(t, 'progress') }),
             h('div', { className: 'at-project-meta' },
@@ -7590,13 +8272,14 @@ window.__ModuleLoader__.load({
 
     function EmptyTasksGuide({ project, t, busy, onStartLead, onOpenLead }) {
       const lead = project.lead || null;
+      const readOnly = isProjectReadOnly(project);
       return h('div', { className: 'at-empty', style: { minHeight: '180px' } },
         h('h3', { className: 'at-empty-title' }, translate(t, 'noTasksGuideTitle')),
         h('p', { className: 'at-empty-body' }, translate(t, 'noTasksGuideBody')),
         h('div', { className: 'at-detail-actions' },
           h(Button, {
             icon: 'play', variant: 'primary', onClick: onStartLead,
-            busy: busy === `startLead:${project.id}`, disabled: Boolean(busy) && busy !== `startLead:${project.id}`,
+            busy: busy === `startLead:${project.id}`, disabled: readOnly || Boolean(busy) && busy !== `startLead:${project.id}`,
           }, busy === `startLead:${project.id}` ? translate(t, 'starting') : translate(t, 'startLead')),
           lead && lead.sessionId ? h(Button, { icon: 'external', onClick: onOpenLead, disabled: Boolean(busy) }, translate(t, 'openLeadSession')) : null,
         ),
@@ -7791,7 +8474,7 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function ProjectMembers({ project, data, t, busy, onAddMember, onApplyTeam, onOpenMemberSession }) {
+    function ProjectMembers({ project, data, t, busy, onAddMember, onApplyTeam, onOpenMemberSession, readOnly = false }) {
       const members = Array.isArray(project.members) ? project.members : [];
       const testingMembers = members.filter(member => isTestingAcceptanceMember(member, findMemberExpert(member, data.experts || [])));
       const testingMemberNames = testingMembers
@@ -7805,8 +8488,8 @@ window.__ModuleLoader__.load({
             h('span', { className: 'at-members-summary' }, translate(t, 'memberRuntimeSummary', { running: runningMembers, total: members.length })),
           ),
           h('div', { className: 'at-detail-actions' },
-            h(Button, { icon: 'team', small: true, onClick: onApplyTeam, disabled: Boolean(busy) }, translate(t, 'applyTeam')),
-            h(Button, { icon: 'plus', small: true, onClick: onAddMember, disabled: Boolean(busy) }, translate(t, 'addMember')),
+            h(Button, { icon: 'team', small: true, onClick: onApplyTeam, disabled: readOnly || Boolean(busy) }, translate(t, 'applyTeam')),
+            h(Button, { icon: 'plus', small: true, onClick: onAddMember, disabled: readOnly || Boolean(busy) }, translate(t, 'addMember')),
           ),
         ),
         h('p', { className: 'at-members-testing' }, testingMembers.length
@@ -7950,7 +8633,7 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function ProjectDetail({ project, data, t, locale, busy, onBack, onStartLead, onOpenLead, onOpenMemberSession, onOpenDshProject, onAddMember, onApplyTeam, onCreateTask, onOpenTask, onToggleAutoAdvance, onUpdateModelDefaults }) {
+    function ProjectDetail({ project, data, t, locale, busy, onBack, onStartLead, onOpenLead, onOpenMemberSession, onOpenDshProject, onOpenProject, onMigrateDirectory, onAddMember, onApplyTeam, onCreateTask, onOpenTask, onToggleAutoAdvance, onUpdateModelDefaults }) {
       const projectStatsTitleId = React.useId();
       const autoAdvanceId = React.useId();
       const tabIdPrefix = React.useId();
@@ -8020,6 +8703,7 @@ window.__ModuleLoader__.load({
       const members = Array.isArray(project.members) ? project.members : [];
       const lead = project.lead || null;
       const counts = taskStats(tasks);
+      const readOnly = isProjectReadOnly(project);
       const percent = completionPercent(project.completionRate, counts.total ? (counts.done / counts.total) * 100 : 0);
       const statCards = [
         [translate(t, 'statsTotal'), counts.total],
@@ -8039,6 +8723,7 @@ window.__ModuleLoader__.load({
             h('h2', { className: 'at-detail-title' }, project.name),
             h('div', { className: 'at-detail-badges' },
               h(Badge, { tone: project.status === 'completed' ? 'success' : '' }, projectStatusLabel(t, project.status)),
+              h(ProjectMigrationBadge, { project, t }),
               h(Badge, { tone: autoAdvance ? 'brand' : 'warn' }, translate(t, autoAdvance ? 'autoAdvanceOn' : 'autoAdvanceOff')),
               h(Badge, null, `${counts.done} / ${counts.total} ${translate(t, 'taskCount')}`),
               h(Badge, null, importSourceLabel(t, project.importSource)),
@@ -8054,10 +8739,11 @@ window.__ModuleLoader__.load({
             }, busy === `openDshProject:${project.id}` ? translate(t, 'importOpeningDshProject') : translate(t, 'importOpenDshProject')) : null,
           ),
         ),
-        h(NativeStateWarning, { project, t, busy, onStartLead }),
+        h(ProjectMigrationNotice, { project, data, t, onOpenProject }),
+        h(NativeStateWarning, { project, t, busy, onStartLead, readOnly }),
         h(ManualIntervention, { t, hintKey: 'manualProjectHint', kind: 'project' },
           h('div', { className: 'at-manual-actions' },
-            h(Button, { icon: 'plus', onClick: onCreateTask, disabled: Boolean(busy) }, translate(t, 'newTask')),
+            h(Button, { icon: 'plus', onClick: onCreateTask, disabled: readOnly || Boolean(busy) }, translate(t, 'newTask')),
           ),
         ),
         h('div', { className: 'at-project-tabs', role: 'tablist', 'aria-label': translate(t, 'projectTabsLabel') },
@@ -8095,15 +8781,22 @@ window.__ModuleLoader__.load({
               project,
               t,
               busy: busy === `updateModelDefaults:${project.id}`,
-              disabled: Boolean(busy),
+              disabled: readOnly || Boolean(busy),
               onUpdateModelDefaults,
             }),
             h('div', { className: 'at-project-summary' },
               h('section', { className: 'at-panel' },
                 h('h3', { className: 'at-panel-title' }, translate(t, 'projectGoal')),
                 h('p', { className: 'at-description' }, project.goal || '—'),
-                h('h3', { className: 'at-panel-title', style: { marginTop: '18px' } }, translate(t, 'projectDirectory')),
+                h('div', { className: 'at-project-directory-head' },
+                  h('h3', { className: 'at-panel-title' }, translate(t, 'projectDirectory')),
+                  h(Button, {
+                    small: true, icon: 'external', onClick: onMigrateDirectory,
+                    disabled: readOnly || Boolean(busy),
+                  }, translate(t, 'projectMigrateDirectory')),
+                ),
                 h('p', { className: 'at-directory' }, project.directory || '—'),
+                h('p', { className: 'at-project-directory-hint' }, translate(t, 'projectDirectoryMigrationHint')),
                 h('h3', { className: 'at-panel-title', style: { marginTop: '18px' } }, translate(t, 'projectTeam')),
                 h('p', { className: 'at-description' }, teamDisplayName(project, allTeams(data)) || translate(t, 'noTeam')),
               ),
@@ -8115,13 +8808,13 @@ window.__ModuleLoader__.load({
                     h(Badge, { tone: lead.live ? 'success' : '' }, lead.live ? translate(t, 'leadLive') : translate(t, 'leadOffline')),
                   ),
                   h('div', { className: 'at-lead-actions' },
-                    h(Button, { small: true, icon: 'play', onClick: onStartLead, busy: busy === `startLead:${project.id}`, disabled: Boolean(busy) && busy !== `startLead:${project.id}` }, busy === `startLead:${project.id}` ? translate(t, 'starting') : translate(t, 'startLead')),
+                    h(Button, { small: true, icon: 'play', onClick: onStartLead, busy: busy === `startLead:${project.id}`, disabled: readOnly || Boolean(busy) && busy !== `startLead:${project.id}` }, busy === `startLead:${project.id}` ? translate(t, 'starting') : translate(t, 'startLead')),
                     lead.sessionId ? h(Button, { small: true, icon: 'external', onClick: onOpenLead, disabled: Boolean(busy) }, translate(t, 'openLeadSession')) : null,
                   ),
                 ) : h(React.Fragment, null,
                   h('p', { className: 'at-description' }, translate(t, 'noLead')),
                   h('div', { className: 'at-lead-actions' },
-                    h(Button, { small: true, icon: 'play', variant: 'primary', onClick: onStartLead, busy: busy === `startLead:${project.id}`, disabled: Boolean(busy) && busy !== `startLead:${project.id}` }, busy === `startLead:${project.id}` ? translate(t, 'starting') : translate(t, 'startLead')),
+                    h(Button, { small: true, icon: 'play', variant: 'primary', onClick: onStartLead, busy: busy === `startLead:${project.id}`, disabled: readOnly || Boolean(busy) && busy !== `startLead:${project.id}` }, busy === `startLead:${project.id}` ? translate(t, 'starting') : translate(t, 'startLead')),
                   ),
                 ),
               ),
@@ -8133,7 +8826,7 @@ window.__ModuleLoader__.load({
                   status: autoAdvanceBusy ? translate(t, 'autoAdvanceSaving') : undefined,
                   checked: autoAdvance,
                   onChange: toggleAutoAdvance,
-                  disabled: Boolean(busy),
+                  disabled: readOnly || Boolean(busy),
                   busy: autoAdvanceBusy,
                 }),
                 autoAdvanceError ? h('p', { className: 'at-settings-error', id: `${autoAdvanceId}-error`, role: 'alert' }, autoAdvanceError) : null,
@@ -8142,7 +8835,7 @@ window.__ModuleLoader__.load({
           )
           : tab.id === 'pipeline' ? h(TaskTimeline, { project, tasks, t, locale, onOpenTask, onStartLead, onOpenLead, busy })
             : tab.id === 'board' ? h(Kanban, { project, tasks, t, locale, onOpenTask, onStartLead, onOpenLead, busy })
-              : h(ProjectMembers, { project, data, t, busy, onAddMember, onApplyTeam, onOpenMemberSession }),
+              : h(ProjectMembers, { project, data, t, busy, onAddMember, onApplyTeam, onOpenMemberSession, readOnly }),
         ))),
       );
     }
@@ -8158,7 +8851,7 @@ window.__ModuleLoader__.load({
       };
     }
 
-    function TaskDetail({ task, project, tasks, t, locale, busy, onBack, onAction, onOpenTask, onOpenTaskSession }) {
+    function TaskDetail({ task, project, tasks, data, t, locale, busy, onBack, onAction, onOpenTask, onOpenTaskSession, onOpenProject }) {
       const [draft, setDraft] = React.useState(() => makeDraft(task));
       const [baseRevision, setBaseRevision] = React.useState(task.revision);
       const [conflictState, setConflictState] = React.useState(false);
@@ -8213,13 +8906,14 @@ window.__ModuleLoader__.load({
       const taskSessionTitle = typeof task.workSessionTitle === 'string' && task.workSessionTitle.trim()
         ? task.workSessionTitle.trim()
         : '—';
-      const pending = Boolean(busy) || conflict;
+      const readOnly = isProjectReadOnly(project);
+      const pending = Boolean(busy) || conflict || readOnly;
       const toggleCriterion = id => setSelected(current => {
         const next = new Set(current);
         if (next.has(id)) next.delete(id); else next.add(id);
         return next;
       });
-      const act = (action, extra) => onAction(action, extra).catch(() => {});
+      const act = (action, extra) => readOnly ? Promise.resolve() : onAction(action, extra).catch(() => {});
       const loadLatest = () => {
         setDraft(makeDraft(task));
         setBaseRevision(task.revision);
@@ -8264,6 +8958,7 @@ window.__ModuleLoader__.load({
             ),
           ),
         ),
+        h(ProjectMigrationNotice, { project, data, t, onOpenProject }),
         taskSession ? h('section', { className: 'at-panel at-task-session', 'aria-label': translate(t, 'taskSessionLabel', { title: taskSessionTitle }) },
           h('div', { className: 'at-task-session-copy' },
             h('p', { className: 'at-task-session-title' }, translate(t, 'taskSessionLabel', { title: taskSessionTitle })),
@@ -8275,7 +8970,7 @@ window.__ModuleLoader__.load({
             disabled: Boolean(busy) && busy !== taskSessionBusyKey,
           }, busy === taskSessionBusyKey ? translate(t, 'openingTaskSession') : translate(t, 'openTaskSession')) : null,
         ) : null,
-        h(ManualIntervention, { t, hintKey: 'manualTaskHint', kind: 'task' },
+        h(ManualIntervention, { t, hintKey: readOnly ? 'migrationReadOnlyTaskHint' : 'manualTaskHint', kind: 'task' },
           conflict ? h('div', { className: 'at-conflict', role: 'alert' },
             h('div', null,
               h('p', { className: 'at-conflict-title' }, translate(t, 'draftConflictTitle')),
@@ -8528,6 +9223,15 @@ window.__ModuleLoader__.load({
       const runAction = React.useCallback(async (action, payload, successKey, busyKey) => {
         const activeLocale = ensureLocale ? ensureLocale() : null;
         const actionT = bindLocale(activeLocale || locale, t);
+        const projectId = payload && payload.projectId;
+        const targetProject = projectId === undefined || projectId === null
+          ? null
+          : controller.getSnapshot().projects.find(item => String(item.id) === String(projectId));
+        if (isProjectReadOnly(targetProject)) {
+          const readOnlyError = new Error(translate(actionT, 'migrationReadOnlyAction'));
+          if (mountedRef.current) setNotice({ tone: 'error', message: readOnlyError.message });
+          throw readOnlyError;
+        }
         if (busyRef.current) throw new Error(translate(actionT, 'error_invalid'));
         busyRef.current = true;
         setBusy(busyKey || action);
@@ -8548,7 +9252,7 @@ window.__ModuleLoader__.load({
           busyRef.current = false;
           if (mountedRef.current) setBusy(null);
         }
-      }, [ensureLocale, locale, refresh, t]);
+      }, [controller, ensureLocale, locale, refresh, t]);
 
       const openProject = projectId => setView({ kind: 'project', projectId });
       const startLead = project => runAction(
@@ -8643,7 +9347,7 @@ window.__ModuleLoader__.load({
       const currentTask = view.kind === 'task'
         ? data.tasks.find(task => task.projectId === view.projectId && task.id === view.taskId)
         : null;
-      const dialogProject = dialog && (dialog.kind === 'task' || dialog.kind === 'member' || dialog.kind === 'applyTeam')
+      const dialogProject = dialog && (dialog.kind === 'task' || dialog.kind === 'member' || dialog.kind === 'applyTeam' || dialog.kind === 'migration')
         ? data.projects.find(project => String(project.id) === String(dialog.projectId))
         : null;
 
@@ -8702,6 +9406,25 @@ window.__ModuleLoader__.load({
         setDialog(null);
       };
 
+      const migrateProjectDirectory = payload => runAction(
+        'migrateProjectDirectory',
+        payload,
+        null,
+        `migrateProjectDirectory:${payload.projectId}`,
+      );
+
+      const rollbackProjectMigration = ({ projectId, migrationId }) => runAction(
+        'rollbackProjectMigration',
+        { projectId, migrationId },
+        'migrationRolledBackMessage',
+        `rollbackProjectMigration:${migrationId}`,
+      );
+
+      const openMigrationProject = projectId => {
+        setView({ kind: 'project', projectId });
+        setDialog(null);
+      };
+
       let content;
       if (!loaded) {
         content = h('div', { className: 'at-loading', role: 'status' }, h(Spinner), translate(t, 'loading'));
@@ -8733,6 +9456,8 @@ window.__ModuleLoader__.load({
           onOpenLead: () => openLeadSession(currentProject),
           onOpenMemberSession: openMemberSession,
           onOpenDshProject: () => openDshProject(currentProject),
+          onOpenProject: openProject,
+          onMigrateDirectory: () => setDialog({ kind: 'migration', projectId: currentProject.id }),
           onAddMember: () => setDialog({ kind: 'member', projectId: currentProject.id }),
           onApplyTeam: () => setDialog({ kind: 'applyTeam', projectId: currentProject.id }),
           onCreateTask: () => setDialog({ kind: 'task', projectId: currentProject.id }),
@@ -8753,10 +9478,11 @@ window.__ModuleLoader__.load({
       } else {
         content = h(TaskDetail, {
           key: `${currentProject.id}:${currentTask.id}`, task: currentTask, project: currentProject,
-          tasks: tasksForProject(data, currentProject), t, locale: localeTag, busy,
+          tasks: tasksForProject(data, currentProject), data, t, locale: localeTag, busy,
           onBack: backToProject,
           onOpenTask: openTask,
           onOpenTaskSession: openTaskSession,
+          onOpenProject: openProject,
           onAction: (action, payload) => {
             const successKeys = {
               updateTask: 'taskUpdated', dispatchTask: 'taskDispatched',
@@ -8806,6 +9532,13 @@ window.__ModuleLoader__.load({
         dialog && dialog.kind === 'import' ? h(ImportProjectsDialog, {
           t, busy, onClose: () => setDialog(null), onImport: importProjects,
           onOpenProject: openImportedProject, workspaceService: resolveUiWorkspace(ctx),
+        }) : null,
+        dialog && dialog.kind === 'migration' && dialogProject ? h(ProjectMigrationDialog, {
+          t, project: dialogProject, busy, onClose: () => setDialog(null),
+          onMigrate: migrateProjectDirectory,
+          onRollback: rollbackProjectMigration,
+          onOpenProject: openMigrationProject,
+          workspaceService: resolveUiWorkspace(ctx),
         }) : null,
         dialog && dialog.kind === 'member' && dialogProject ? h(AddMemberDialog, {
           t, project: dialogProject, experts: data.experts, busy, onClose: () => setDialog(null),
