@@ -116,7 +116,6 @@ test('registers the authenticated exact route and all eighteen JSON tools', asyn
     'release',
     'edit',
     'set_dependencies',
-    'complete',
     'reopen',
     'reassign',
     'delete',
@@ -216,7 +215,8 @@ test('submits project reports through HTTP and preserves manual task updates', a
   })
   assert.equal(created.status, 200)
   const projectId = created.body.data.id
-  assert.equal((await post('startLead', { projectId })).status, 200)
+  const started = await post('startLead', { projectId })
+  assert.equal(started.status, 200)
 
   const task = await post('createTask', {
     projectId,
@@ -251,11 +251,41 @@ test('submits project reports through HTTP and preserves manual task updates', a
     action: 'claim',
   })
   assert.equal(claimed.status, 200)
-  const completed = await post('updateTask', {
+  const lead = ctx.agents.get(started.body.data.lead.sessionId)
+  const updateTool = ctx.toolDefinitions.find(tool => tool.name === 'team_update_task')
+  await assert.rejects(
+    updateTool.execute({
+      project_id: projectId,
+      task_id: edited.body.data.task.id,
+      expected_revision: claimed.body.data.task.revision,
+      action: 'complete',
+    }, { agent: lead }),
+    error => error.status === 409 && error.code === 'TASK_COMPLETION_REQUIRES_REVIEW',
+  )
+  const rejectedCompletion = await post('updateTask', {
     projectId,
     taskId: edited.body.data.task.id,
     expectedRevision: claimed.body.data.task.revision,
     action: 'complete',
+  })
+  assert.equal(rejectedCompletion.status, 409)
+  assert.equal(rejectedCompletion.body.error.code, 'TASK_COMPLETION_REQUIRES_REVIEW')
+  assert.equal(ctx.agentTeams.getTask(lead, edited.body.data.task.id).status, 'in_progress')
+
+  const taskSubmission = await post('submitTask', {
+    projectId,
+    taskId: edited.body.data.task.id,
+    expectedRevision: claimed.body.data.task.revision,
+    evidence: 'Manual edit was preserved and verified',
+    criteriaIds: claimed.body.data.task.acceptance.map(item => item.id),
+  })
+  assert.equal(taskSubmission.status, 200)
+  assert.equal(taskSubmission.body.data.task.status, 'review')
+  const completed = await post('reviewTask', {
+    projectId,
+    taskId: edited.body.data.task.id,
+    expectedRevision: taskSubmission.body.data.task.revision,
+    decision: 'approve',
   })
   assert.equal(completed.status, 200)
   assert.equal(completed.body.data.task.status, 'done')

@@ -150,12 +150,14 @@ test('preserves approved review status and history when migrating a completed ta
   await store.mutate(draft => {
     const meta = draft.taskMeta[key]
     meta.reviewStatus = 'approved'
+    meta.acceptance = meta.acceptance.map(item => ({ ...item, done: true }))
     meta.feedback = '已通过最终验收'
     meta.evidence.push({ id: 'evidence-approved', type: 'text', value: '回归测试通过', createdAt: '2026-01-01T00:00:00.000Z' })
     meta.activity.push({ id: 'activity-approved', at: '2026-01-01T00:00:00.000Z', actor: 'lead', kind: 'approved', message: '验收通过' })
     return meta
   })
   const beforeMeta = structuredClone((await store.read()).taskMeta[key])
+  assert.equal((await host.listState()).tasks.find(task => task.id === created.task.id).status, 'done')
 
   const result = await host.syncPresetTeam(project.id)
 
@@ -186,6 +188,7 @@ test('ignores a completed task historical owner when removing the retired preset
   await store.mutate(draft => {
     const meta = draft.taskMeta[key]
     meta.reviewStatus = 'approved'
+    meta.acceptance = meta.acceptance.map(item => ({ ...item, done: true }))
     meta.feedback = '负责人已最终验收'
     meta.evidence.push({ id: 'evidence-complete', type: 'text', value: '测试通过', createdAt: '2026-01-01T00:00:00.000Z' })
     return meta
