@@ -127,8 +127,14 @@ test('registers the authenticated exact route and all eighteen JSON tools', asyn
   assert.deepEqual(report.risks.items, { type: 'string' })
 })
 
-test('serves allowed model capabilities through the listModelRoutes HTTP action', async t => {
-  const ctx = new FakeContext({ allowedRoutes: [{ provider: 'chat', model: 'chat-model' }] })
+test('serves the full model catalog and authorization through the listModelRoutes HTTP action', async t => {
+  const ctx = new FakeContext({
+    allowedRoutes: [{ provider: 'chat', model: 'chat-model' }],
+    catalogModels: [
+      { provider: 'chat', model: 'chat-model', name: 'Chat model' },
+      { provider: 'chat', model: 'catalog-only', name: 'Catalog only' },
+    ],
+  })
   await apply(ctx, {})
   t.after(() => ctx.dispose())
   const response = mockResponse()
@@ -142,6 +148,49 @@ test('serves allowed model capabilities through the listModelRoutes HTTP action'
   assert.deepEqual(body.data.allowedModels, [
     { provider: 'chat', model: 'chat-model', taskTypes: ['text', 'code'] },
   ])
+  assert.deepEqual(body.data.catalogModels, [
+    {
+      provider: 'chat', model: 'chat-model', name: 'Chat model', taskTypes: ['text', 'code'],
+      authorized: true, unavailable: false, authorizationReason: 'allowed',
+    },
+    {
+      provider: 'chat', model: 'catalog-only', name: 'Catalog only', taskTypes: ['text', 'code'],
+      authorized: false, unavailable: true, authorizationReason: 'not_allowed',
+    },
+  ])
+  assert.deepEqual(body.data.catalogFailures, [])
+
+  const listTool = ctx.toolDefinitions.find(tool => tool.name === 'team_list_model_routes')
+  const toolResult = await listTool.execute({}, { agent: ctx.createRoot() })
+  assert.deepEqual(toolResult.catalogModels, body.data.catalogModels)
+})
+
+test('returns visible errors when model catalog or authorization settings cannot be read', async t => {
+  const catalogError = Object.assign(new Error('catalog offline'), { code: 'CATALOG_OFFLINE' })
+  const unavailable = new FakeContext({ modelCatalogError: catalogError })
+  await apply(unavailable, {})
+  t.after(() => unavailable.dispose())
+  const failedCatalog = mockResponse()
+  await unavailable.routes[0].handler(request('POST', {
+    body: { action: 'listModelRoutes', payload: {} },
+    headers: { origin: 'http://127.0.0.1:9411' },
+  }), failedCatalog.res, {})
+  assert.equal(failedCatalog.state.status, 503)
+  assert.equal(JSON.parse(failedCatalog.state.body).error.code, 'MODEL_CATALOG_UNAVAILABLE')
+
+  const settingsError = Object.assign(new Error('allowedModels must contain at least one route'), {
+    code: 'INVALID_MODEL_SELECTION_SETTINGS',
+  })
+  const invalid = new FakeContext({ modelSelectionError: settingsError })
+  await apply(invalid, {})
+  t.after(() => invalid.dispose())
+  const failedSettings = mockResponse()
+  await invalid.routes[0].handler(request('POST', {
+    body: { action: 'listModelRoutes', payload: {} },
+    headers: { origin: 'http://127.0.0.1:9411' },
+  }), failedSettings.res, {})
+  assert.equal(failedSettings.state.status, 409)
+  assert.equal(JSON.parse(failedSettings.state.body).error.code, 'INVALID_MODEL_SELECTION_SETTINGS')
 })
 
 test('serves GET state and returns the created project object from POST', async t => {

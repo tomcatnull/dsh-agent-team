@@ -10,7 +10,7 @@ import {
 } from '../lib/model-router.js'
 import { MetadataStore } from '../lib/store.js'
 import { validateConfig } from '../lib/validation.js'
-import { completeMemberAgent, FakeContext, settle } from './helpers/fake-runtime.js'
+import { completeMemberAgent, FakeContext, modelCatalog, settle } from './helpers/fake-runtime.js'
 
 const IMAGE = 'bailian-tokenplan/wan2.7-image'
 const IMAGE_PRO = 'bailian-tokenplan/wan2.7-image-pro'
@@ -30,10 +30,10 @@ function generationTool(name, taskType, models, modelParameter = 'model') {
   }
 }
 
-async function setup(t, { allowedRoutes = [], hostConfig = {} } = {}) {
-  const ctx = new FakeContext({ allowedRoutes })
+async function setup(t, options = {}) {
+  const ctx = new FakeContext(options)
   const store = await MetadataStore.open(ctx)
-  const host = new TeamHost(ctx, store, { subagentProvider: 'spawn', ...hostConfig })
+  const host = new TeamHost(ctx, store, { subagentProvider: 'spawn', ...(options.hostConfig ?? {}) })
   t.after(() => host.dispose())
   return { ctx, store, host }
 }
@@ -356,29 +356,408 @@ test('validates explicit media models against task type, allowed routes, and too
   }), /not an allowed subagent route/)
 })
 
-test('lists chat, allowed media models, and visible generation tools without leaking extra route fields', async t => {
+test('lists the full catalog with authorization and stale route markers without leaking secrets', async t => {
   const { ctx, host } = await setup(t, {
     allowedRoutes: [
       { provider: 'bailian-tokenplan', model: 'wan2.7-image', apiKey: 'never-return-this' },
       { provider: 'bailian-tokenplan', model: 'qwen-audio-3.0-tts-plus' },
-      { provider: 'bailian-tokenplan', model: 'qwen-audio-3.0-asr' },
+      { provider: 'chat', model: 'chat-model' },
+      { provider: 'chat', model: 'retired-chat' },
+    ],
+    catalogModels: [
+      { provider: 'chat', model: 'chat-model', name: 'Chat model' },
+      { provider: 'chat', model: 'catalog-only', name: 'Catalog only' },
+      { provider: 'bailian-tokenplan', model: 'wan2.7-image', name: 'Image generator' },
+      { provider: 'bailian-tokenplan', model: 'wan3.0-video', name: 'Video generator' },
     ],
   })
+  const catalog = modelCatalog(ctx.modelRouteState.catalogModels)
+  catalog.groups[0].models[0].apiKey = 'never-return-this-catalog-key'
+  catalog.groups[0].token = 'never-return-this-provider-token'
+  ctx.modelRouteState.catalog = catalog
   ctx.tools.register(generationTool('image_generate', 'image', ['wan2.7-image']))
   const { project } = await startedProject(host)
   const lead = ctx.agents.get(project.lead.sessionId)
-  const routes = host.listModelRoutes(lead)
+  const routes = await host.listModelRoutes(lead)
   assert.deepEqual(routes.chat, { provider: 'fake', model: 'fake-model' })
+  assert.deepEqual(host.modelRouter.availableModels(), routes.allowedModels)
   assert.deepEqual(routes.allowedModels, [
     { provider: 'bailian-tokenplan', model: 'wan2.7-image', taskTypes: ['image'] },
     { provider: 'bailian-tokenplan', model: 'qwen-audio-3.0-tts-plus', taskTypes: ['audio'] },
-    { provider: 'bailian-tokenplan', model: 'qwen-audio-3.0-asr', taskTypes: ['text', 'code'] },
+    { provider: 'chat', model: 'chat-model', taskTypes: ['text', 'code'] },
+    { provider: 'chat', model: 'retired-chat', taskTypes: ['text', 'code'] },
   ])
+  assert.deepEqual(routes.catalogModels, [
+    {
+      provider: 'chat', model: 'chat-model', name: 'Chat model', taskTypes: ['text', 'code'],
+      authorized: true, unavailable: false, authorizationReason: 'allowed',
+    },
+    {
+      provider: 'chat', model: 'catalog-only', name: 'Catalog only', taskTypes: ['text', 'code'],
+      authorized: false, unavailable: true, authorizationReason: 'not_allowed',
+    },
+    {
+      provider: 'bailian-tokenplan', model: 'wan2.7-image', name: 'Image generator', taskTypes: ['image'],
+      authorized: true, unavailable: false, authorizationReason: 'allowed',
+    },
+    {
+      provider: 'bailian-tokenplan', model: 'wan3.0-video', name: 'Video generator', taskTypes: ['video'],
+      authorized: false, unavailable: true, authorizationReason: 'not_allowed',
+    },
+    {
+      provider: 'bailian-tokenplan', model: 'qwen-audio-3.0-tts-plus', name: 'qwen-audio-3.0-tts-plus', taskTypes: ['audio'],
+      authorized: true, unavailable: true, authorizationReason: 'not_in_catalog',
+    },
+    {
+      provider: 'chat', model: 'retired-chat', name: 'retired-chat', taskTypes: ['text', 'code'],
+      authorized: true, unavailable: true, authorizationReason: 'not_in_catalog',
+    },
+  ])
+  assert.deepEqual(routes.catalogFailures, [])
   assert.deepEqual(routes.mediaModels.image, [{ provider: 'bailian-tokenplan', model: 'wan2.7-image' }])
-  assert.deepEqual(routes.mediaModels.audio, [{ provider: 'bailian-tokenplan', model: 'qwen-audio-3.0-tts-plus' }])
+  assert.deepEqual(routes.mediaModels.audio, [])
   assert.deepEqual(routes.mediaModels.video, [])
   assert.equal(routes.generationTools.image[0].name, 'image_generate')
   assert.equal(JSON.stringify(routes).includes('never-return-this'), false)
+})
+
+test('reuses the short-lived catalog while resampling live authorization for every response', async t => {
+  const routeState = {
+    allowedRoutes: [{ provider: 'chat', model: 'first-model' }],
+  }
+  const { ctx, host } = await setup(t, {
+    allowedRoutes: () => routeState.allowedRoutes,
+    catalogModels: [
+      { provider: 'chat', model: 'first-model', name: 'First model' },
+      { provider: 'chat', model: 'second-model', name: 'Second model' },
+    ],
+  })
+  const first = await host.listModelRoutes()
+  assert.equal(ctx.modelRouteCalls.catalog, 1)
+  assert.deepEqual(first.allowedModels, [
+    { provider: 'chat', model: 'first-model', taskTypes: ['text', 'code'] },
+  ])
+  assert.equal(first.catalogModels.find(model => model.model === 'first-model').authorized, true)
+  assert.equal(first.catalogModels.find(model => model.model === 'second-model').authorized, false)
+
+  routeState.allowedRoutes = [{ provider: 'chat', model: 'second-model' }]
+  const second = await host.listModelRoutes()
+  assert.equal(ctx.modelRouteCalls.catalog, 1)
+  assert.deepEqual(second.allowedModels, [
+    { provider: 'chat', model: 'second-model', taskTypes: ['text', 'code'] },
+  ])
+  assert.equal(second.catalogModels.find(model => model.model === 'first-model').authorized, false)
+  assert.equal(second.catalogModels.find(model => model.model === 'first-model').authorizationReason, 'not_allowed')
+  assert.equal(second.catalogModels.find(model => model.model === 'second-model').authorized, true)
+  assert.equal(second.catalogModels.find(model => model.model === 'second-model').authorizationReason, 'allowed')
+
+  host.modelRouter.catalogCache.expiresAt = Date.now() - 1
+  await host.listModelRoutes()
+  assert.equal(ctx.modelRouteCalls.catalog, 2)
+})
+
+test('resamples authorization after the catalog resolves instead of returning a stale snapshot', async t => {
+  const routeState = {
+    allowedRoutes: [{ provider: 'chat', model: 'current-model' }],
+  }
+  const { ctx, host } = await setup(t, {
+    allowedRoutes: () => routeState.allowedRoutes,
+    catalogModels: [{ provider: 'chat', model: 'current-model', name: 'Current model' }],
+  })
+  ctx.services.set('modelController', {
+    catalog: async () => {
+      routeState.allowedRoutes = []
+      return modelCatalog(ctx.modelRouteState.catalogModels)
+    },
+  })
+  const routes = await host.listModelRoutes()
+  assert.deepEqual(routes.allowedModels, [])
+  assert.deepEqual(routes.catalogModels, [{
+    provider: 'chat', model: 'current-model', name: 'Current model', taskTypes: ['text', 'code'],
+    authorized: false, unavailable: true, authorizationReason: 'not_allowed',
+  }])
+})
+
+test('marks disabled authorization and isolated provider catalog failures without hiding other models', async t => {
+  const disabled = await setup(t, {
+    allowedRoutes: () => undefined,
+    catalogModels: [{ provider: 'chat', model: 'chat-model', name: 'Chat model' }],
+  })
+  const disabledRoutes = await disabled.host.listModelRoutes()
+  assert.deepEqual(disabledRoutes.allowedModels, [])
+  assert.deepEqual(disabledRoutes.catalogModels, [{
+    provider: 'chat', model: 'chat-model', name: 'Chat model', taskTypes: ['text', 'code'],
+    authorized: false, unavailable: true, authorizationReason: 'settings_disabled',
+  }])
+
+  const failed = await setup(t, {
+    allowedRoutes: [
+      { provider: 'chat', model: 'chat-model' },
+      { provider: 'broken', model: 'broken-model' },
+      { provider: 'retired', model: 'retired-model' },
+    ],
+    catalogModels: [
+      { provider: 'chat', model: 'chat-model', name: 'Chat model' },
+      { provider: 'broken', model: 'broken-model', name: 'Broken model' },
+    ],
+  })
+  failed.ctx.modelRouteState.catalog = modelCatalog(failed.ctx.modelRouteState.catalogModels, {
+    failures: [{ id: 'broken', name: 'Broken provider', message: 'Provider catalog failed', secret: 'never-return-this' }],
+  })
+  const routes = await failed.host.listModelRoutes()
+  assert.deepEqual(routes.catalogFailures, [{
+    id: 'broken', name: 'Broken provider', message: 'Provider catalog failed',
+  }])
+  assert.deepEqual(routes.catalogModels.map(model => [model.model, model.authorized, model.unavailable, model.authorizationReason]), [
+    ['chat-model', true, false, 'allowed'],
+    ['broken-model', true, true, 'catalog_unavailable'],
+    ['retired-model', true, true, 'not_in_catalog'],
+  ])
+  assert.equal(JSON.stringify(routes).includes('never-return-this'), false)
+})
+
+test('surfaces model catalog failures and invalid authorization settings instead of empty lists', async t => {
+  const unavailable = await setup(t, { modelCatalogError: Object.assign(new Error('catalog offline'), { code: 'CATALOG_OFFLINE' }) })
+  await assert.rejects(
+    unavailable.host.listModelRoutes(),
+    error => error.code === 'MODEL_CATALOG_UNAVAILABLE' && error.status === 503,
+  )
+
+  const malformed = await setup(t)
+  malformed.ctx.modelRouteState.catalog = { groups: 'not-an-array' }
+  await assert.rejects(
+    malformed.host.listModelRoutes(),
+    error => error.code === 'MODEL_CATALOG_UNAVAILABLE' && error.status === 503,
+  )
+
+  const missing = await setup(t)
+  missing.ctx.services.delete('modelController')
+  await assert.rejects(
+    missing.host.listModelRoutes(),
+    error => error.code === 'MODEL_CATALOG_UNAVAILABLE' && error.status === 503,
+  )
+
+  const settingsError = Object.assign(new Error('allowedModels must contain at least one route'), {
+    code: 'INVALID_MODEL_SELECTION_SETTINGS',
+  })
+  const invalid = await setup(t, { modelSelectionError: settingsError })
+  await assert.rejects(invalid.host.listModelRoutes(), error => error === settingsError)
+  assert.throws(() => invalid.host.modelRouter.availableModels(), error => error === settingsError)
+})
+
+test('rechecks live authorization and catalog availability before dispatch', async t => {
+  const routeState = {
+    allowedRoutes: [{ provider: 'chat', model: 'current-model' }],
+    catalogModels: [{ provider: 'chat', model: 'current-model', name: 'Current model' }],
+  }
+  const { ctx, host } = await setup(t, {
+    allowedRoutes: () => routeState.allowedRoutes,
+    catalogModels: routeState.catalogModels,
+  })
+  ctx.modelRouteState.catalogModels = routeState.catalogModels
+  const { project } = await startedProject(host)
+  const member = project.members.find(candidate => candidate.role !== 'lead')
+  const stale = await host.createTask({
+    projectId: project.id,
+    title: 'Stale model dispatch',
+    taskType: 'text',
+    assigneeMemberId: member.id,
+    modelProvider: 'chat',
+    model: 'current-model',
+  })
+  const unauthorized = await host.createTask({
+    projectId: project.id,
+    title: 'Unauthorized model dispatch',
+    taskType: 'text',
+    assigneeMemberId: member.id,
+    modelProvider: 'chat',
+    model: 'current-model',
+  })
+
+  ctx.modelRouteState.catalogModels = []
+  host.modelRouter.catalogCache = null
+  await assert.rejects(
+    host.dispatchTask({ projectId: project.id, taskId: stale.task.id, expectedRevision: stale.task.revision }),
+    error => error.code === 'MODEL_ROUTE_UNAVAILABLE' && error.status === 409,
+  )
+
+  routeState.allowedRoutes = []
+  await assert.rejects(
+    host.dispatchTask({ projectId: project.id, taskId: unauthorized.task.id, expectedRevision: unauthorized.task.revision }),
+    /not an allowed subagent route/,
+  )
+  assert.equal(ctx.agentCalls.create.length, 0)
+})
+
+test('surfaces catalog outages during dispatch instead of treating them as empty authorization', async t => {
+  const { ctx, host } = await setup(t, {
+    allowedRoutes: [{ provider: 'chat', model: 'current-model' }],
+    catalogModels: [{ provider: 'chat', model: 'current-model', name: 'Current model' }],
+  })
+  const { project } = await startedProject(host)
+  const member = project.members.find(candidate => candidate.role !== 'lead')
+  const created = await host.createTask({
+    projectId: project.id,
+    title: 'Catalog outage dispatch',
+    taskType: 'text',
+    assigneeMemberId: member.id,
+    modelProvider: 'chat',
+    model: 'current-model',
+  })
+  ctx.modelRouteState.catalogError = Object.assign(new Error('catalog offline'), { code: 'CATALOG_OFFLINE' })
+  host.modelRouter.catalogCache = null
+  await assert.rejects(
+    host.dispatchTask({ projectId: project.id, taskId: created.task.id, expectedRevision: created.task.revision }),
+    error => error.code === 'MODEL_CATALOG_UNAVAILABLE' && error.status === 503,
+  )
+  assert.equal(ctx.agentCalls.create.length, 0)
+})
+
+test('lead-inherited task creation and planning do not require a model catalog', async t => {
+  const { ctx, host } = await setup(t, {
+    allowedRoutes: [],
+    modelCatalogError: Object.assign(new Error('catalog offline'), { code: 'CATALOG_OFFLINE' }),
+  })
+  const { project } = await startedProject(host)
+  const created = await host.createTask({
+    projectId: project.id,
+    title: 'Inherited create task',
+    taskType: 'text',
+  })
+  assert.equal(created.task.modelRoute.provider, 'fake')
+  assert.equal(created.task.modelRoute.model, 'fake-model')
+  assert.equal(created.task.modelRoute.modelDefaultSource, 'lead')
+  const planned = await host.planTasks({
+    projectId: project.id,
+    tasks: [{
+      key: 'inherited-plan',
+      title: 'Inherited planned task',
+      taskType: 'text',
+      acceptance: ['Inherited route remains available without catalog I/O'],
+    }],
+  })
+  assert.equal(planned.tasks[0].modelRoute.provider, 'fake')
+  assert.equal(planned.tasks[0].modelRoute.model, 'fake-model')
+  assert.equal(planned.tasks[0].modelRoute.modelDefaultSource, 'lead')
+  assert.equal(ctx.modelRouteCalls.catalog, 0)
+})
+
+test('rejects stale explicit task models before create, plan, or update writes native tasks', async t => {
+  const { ctx, host } = await setup(t, {
+    allowedRoutes: [{ provider: 'chat', model: 'current-model' }],
+    catalogModels: [{ provider: 'chat', model: 'current-model', name: 'Current model' }],
+  })
+  const { project } = await startedProject(host)
+  const lead = ctx.agents.get(project.lead.sessionId)
+  const created = await host.createTask({
+    projectId: project.id,
+    title: 'Originally available task',
+    taskType: 'text',
+    modelProvider: 'chat',
+    model: 'current-model',
+  })
+  ctx.modelRouteState.catalogModels = []
+  host.modelRouter.catalogCache = null
+
+  await assert.rejects(host.createTask({
+    projectId: project.id,
+    title: 'Must not be created',
+    taskType: 'text',
+    modelProvider: 'chat',
+    model: 'current-model',
+  }), error => error.code === 'MODEL_ROUTE_UNAVAILABLE' && error.status === 409)
+
+  await assert.rejects(host.planTasks({
+    projectId: project.id,
+    tasks: [{
+      key: 'stale-plan',
+      title: 'Must not be planned',
+      taskType: 'text',
+      modelProvider: 'chat',
+      model: 'current-model',
+      acceptance: ['Stale model must not be persisted'],
+    }],
+  }), error => error.code === 'MODEL_ROUTE_UNAVAILABLE' && error.status === 409)
+
+  await assert.rejects(host.updateTask({
+    projectId: project.id,
+    taskId: created.task.id,
+    expectedRevision: created.task.revision,
+    title: 'Must not be written',
+    taskType: 'text',
+    modelProvider: 'chat',
+    model: 'current-model',
+  }), error => error.code === 'MODEL_ROUTE_UNAVAILABLE' && error.status === 409)
+
+  const nativeTasks = ctx.agentTeams.listTasks(lead)
+  assert.equal(nativeTasks.length, 1)
+  assert.equal(nativeTasks[0].subject, 'Originally available task')
+  assert.equal(nativeTasks[0].revision, 1)
+})
+
+test('reads the catalog once for a mixed multi-task plan and reuses the body for every route', async t => {
+  const { ctx, host } = await setup(t, {
+    allowedRoutes: [{ provider: 'chat', model: 'current-model' }],
+    catalogModels: [{ provider: 'chat', model: 'current-model', name: 'Current model' }],
+  })
+  const { project } = await startedProject(host)
+  const originalCatalogBody = host.modelRouter.catalogBody.bind(host.modelRouter)
+  let catalogBodyCalls = 0
+  host.modelRouter.catalogBody = async () => {
+    catalogBodyCalls += 1
+    return originalCatalogBody()
+  }
+  const tasks = ['first', 'second', 'third'].map(name => ({
+    key: name,
+    title: `${name} task`,
+    taskType: 'text',
+    modelProvider: 'chat',
+    model: 'current-model',
+    acceptance: [`${name} task verified`],
+  }))
+  tasks.push({
+    key: 'inherited',
+    title: 'Inherited task',
+    taskType: 'text',
+    acceptance: ['Inherited task verified'],
+  })
+  const planned = await host.planTasks({
+    projectId: project.id,
+    tasks,
+  })
+  assert.equal(catalogBodyCalls, 1)
+  assert.equal(ctx.modelRouteCalls.catalog, 1)
+  assert.equal(Object.keys(planned.keyToTaskId).length, 4)
+})
+
+test('rechecks authorization for every planned route after the shared catalog resolves', async t => {
+  const routeState = {
+    allowedRoutes: [{ provider: 'chat', model: 'current-model' }],
+  }
+  const { ctx, host } = await setup(t, {
+    allowedRoutes: () => routeState.allowedRoutes,
+    catalogModels: [{ provider: 'chat', model: 'current-model', name: 'Current model' }],
+  })
+  const { project } = await startedProject(host)
+  const lead = ctx.agents.get(project.lead.sessionId)
+  const originalCatalogBody = host.modelRouter.catalogBody.bind(host.modelRouter)
+  host.modelRouter.catalogBody = async () => {
+    const body = await originalCatalogBody()
+    routeState.allowedRoutes = []
+    return body
+  }
+  await assert.rejects(host.planTasks({
+    projectId: project.id,
+    tasks: [{
+      key: 'revoked',
+      title: 'Authorization revoked while catalog loaded',
+      taskType: 'text',
+      modelProvider: 'chat',
+      model: 'current-model',
+      acceptance: ['Must not be persisted after revocation'],
+    }],
+  }), error => error.code === 'MODEL_ROUTE_UNAVAILABLE' && error.status === 409)
+  assert.deepEqual(ctx.agentTeams.listTasks(lead), [])
 })
 
 test('persists and updates routing metadata through planning, updates, and reload', async t => {

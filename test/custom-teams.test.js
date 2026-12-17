@@ -492,6 +492,195 @@ test('persists team model defaults, copies them to projects, and rejects unavail
   }), /must be a non-media chat model/)
 })
 
+test('rejects unauthorized or stale defaults while preserving an already saved stale selection', async t => {
+  const { ctx, host } = await setup(t, {
+    allowedRoutes: [
+      { provider: 'chat', model: 'current-model' },
+      { provider: 'chat', model: 'retired-model' },
+    ],
+    catalogModels: [
+      { provider: 'chat', model: 'current-model', name: 'Current model' },
+      { provider: 'chat', model: 'retired-model', name: 'Retired model' },
+      { provider: 'chat', model: 'catalog-only', name: 'Catalog only' },
+    ],
+  })
+  const created = await host.createCustomTeam({
+    name: 'Stale defaults',
+    goal: 'Preserve unavailable selections with a visible warning',
+    members: [{ id: 'manual', source: 'manual', name: '成员', persona: '验证不可用模型仍保留原值。' }],
+    modelDefaults: { text: { provider: 'chat', model: 'retired-model' } },
+  })
+  assert.deepEqual(created.team.modelDefaults.text, { provider: 'chat', model: 'retired-model' })
+  const createdProject = await host.createProject({
+    name: 'Saved stale default',
+    goal: 'Verify dispatch rechecks the saved default',
+    directory: process.cwd(),
+    teamId: created.team.id,
+  })
+  const started = await host.startLead(createdProject.project.id)
+  const member = started.project.members.find(candidate => candidate.role !== 'lead')
+
+  await assert.rejects(host.updateCustomTeam({
+    teamId: created.team.id,
+    expectedRevision: 1,
+    modelDefaults: { text: { provider: 'chat', model: 'catalog-only' } },
+  }), /not an allowed subagent route/)
+
+  const task = await host.createTask({
+    projectId: createdProject.project.id,
+    title: 'Dispatch saved stale default',
+    taskType: 'text',
+    assigneeMemberId: member.id,
+  })
+  assert.equal(task.task.modelRoute.model, 'retired-model')
+
+  ctx.modelRouteState.catalogModels = ctx.modelRouteState.catalogModels.filter(model => model.model !== 'retired-model')
+  host.modelRouter.catalogCache = null
+  const routes = await host.listModelRoutes()
+  assert.deepEqual(routes.catalogModels.find(model => model.model === 'retired-model'), {
+    provider: 'chat', model: 'retired-model', name: 'retired-model', taskTypes: ['text', 'code'],
+    authorized: true, unavailable: true, authorizationReason: 'not_in_catalog',
+  })
+  await assert.rejects(host.updateCustomTeam({
+    teamId: created.team.id,
+    expectedRevision: 1,
+    modelDefaults: { text: { provider: 'chat', model: 'retired-model' } },
+  }), /not currently available in the DSH model catalog \(not_in_catalog\)/)
+
+  await assert.rejects(host.createTask({
+    projectId: createdProject.project.id,
+    title: 'Must not inherit a stale saved default',
+    taskType: 'text',
+    assigneeMemberId: member.id,
+  }), error => error.code === 'MODEL_ROUTE_UNAVAILABLE' && error.status === 409)
+  await assert.rejects(
+    host.dispatchTask({ projectId: createdProject.project.id, taskId: task.task.id, expectedRevision: task.task.revision }),
+    error => error.code === 'MODEL_ROUTE_UNAVAILABLE' && error.status === 409,
+  )
+
+  const state = await host.listState()
+  assert.deepEqual(state.customTeams.find(team => team.id === created.team.id).modelDefaults.text, {
+    provider: 'chat', model: 'retired-model',
+  })
+})
+
+test('reads model catalogs outside the global metadata store mutation lock', async t => {
+  const { store, host } = await setup(t, {
+    allowedRoutes: [{ provider: 'chat', model: 'current-model' }],
+    catalogModels: [{ provider: 'chat', model: 'current-model', name: 'Current model' }],
+  })
+  let mutationDepth = 0
+  let catalogReadsInsideMutation = 0
+  let catalogBodyCalls = 0
+  const originalMutate = store.mutate.bind(store)
+  store.mutate = mutator => originalMutate(async draft => {
+    mutationDepth += 1
+    try {
+      return await mutator(draft)
+    } finally {
+      mutationDepth -= 1
+    }
+  })
+  const originalCatalogBody = host.modelRouter.catalogBody.bind(host.modelRouter)
+  host.modelRouter.catalogBody = async () => {
+    catalogBodyCalls += 1
+    if (mutationDepth > 0) catalogReadsInsideMutation += 1
+    return originalCatalogBody()
+  }
+
+  const created = await host.createCustomTeam({
+    name: 'Catalog outside lock',
+    goal: 'Verify catalog I/O never holds the global store lock',
+    members: [{ id: 'manual', source: 'manual', name: '成员', persona: '验证目录读取不阻塞存储。' }],
+    modelDefaults: { text: { provider: 'chat', model: 'current-model' } },
+  })
+  await host.updateCustomTeam({
+    teamId: created.team.id,
+    expectedRevision: 1,
+    name: 'Catalog outside lock v2',
+  })
+  const project = await host.createProject({
+    name: 'Team project',
+    goal: 'Apply the team without catalog I/O in the store lock',
+    directory: process.cwd(),
+    teamId: created.team.id,
+  })
+  const plainProject = await host.createProject({
+    name: 'Plain project',
+    goal: 'Apply the team after creation',
+    directory: process.cwd(),
+  })
+  await host.applyTeam({ projectId: plainProject.project.id, teamId: created.team.id })
+  await host.updateProject({
+    projectId: project.project.id,
+    modelDefaults: { code: { provider: 'chat', model: 'current-model' } },
+  })
+
+  assert.ok(catalogBodyCalls > 0)
+  assert.equal(catalogReadsInsideMutation, 0)
+})
+
+test('all-null team defaults can be saved, applied, and copied without a model catalog', async t => {
+  const { ctx, host } = await setup(t, {
+    modelCatalogError: Object.assign(new Error('catalog offline'), { code: 'CATALOG_OFFLINE' }),
+  })
+  const created = await host.createCustomTeam({
+    name: 'Automatic defaults',
+    goal: 'Keep automatic routing available during a catalog outage',
+    members: [{ id: 'manual', source: 'manual', name: '成员', persona: '使用负责人模型执行自动路由。' }],
+  })
+  assert.deepEqual(created.team.modelDefaults, { text: null, code: null, image: null, audio: null, video: null })
+  const updated = await host.updateCustomTeam({
+    teamId: created.team.id,
+    expectedRevision: 1,
+    name: 'Automatic defaults v2',
+  })
+  assert.equal(updated.team.name, 'Automatic defaults v2')
+
+  const project = await host.createProject({
+    name: 'Automatic team project',
+    goal: 'Create a project while the catalog is unavailable',
+    directory: process.cwd(),
+    teamId: created.team.id,
+  })
+  assert.deepEqual(project.project.modelDefaults, { text: null, code: null, image: null, audio: null, video: null })
+  const plainProject = await host.createProject({
+    name: 'Automatic apply project',
+    goal: 'Apply automatic defaults while the catalog is unavailable',
+    directory: process.cwd(),
+  })
+  await host.applyTeam({ projectId: plainProject.project.id, teamId: created.team.id })
+  assert.equal(ctx.modelRouteCalls.catalog, 0)
+})
+
+test('custom team not-found and revision errors take priority over catalog outages', async t => {
+  const { ctx, host } = await setup(t, {
+    modelCatalogError: Object.assign(new Error('catalog offline'), { code: 'CATALOG_OFFLINE' }),
+  })
+  const created = await host.createCustomTeam({
+    name: 'Error priority',
+    goal: 'Return team lookup and revision errors before reading the catalog',
+    members: [{ id: 'manual', source: 'manual', name: '成员', persona: '验证错误优先级。' }],
+  })
+  await assert.rejects(host.updateCustomTeam({
+    teamId: 'missing-team',
+    expectedRevision: 1,
+    name: 'Missing',
+  }), error => error.code === 'TEAM_NOT_FOUND' && error.status === 404)
+  await assert.rejects(host.updateCustomTeam({
+    teamId: created.team.id,
+    expectedRevision: 999,
+    name: 'Stale revision',
+  }), error => error.code === 'CUSTOM_TEAM_REVISION_CONFLICT' && error.status === 409)
+  assert.equal(ctx.modelRouteCalls.catalog, 0)
+  await assert.rejects(host.updateCustomTeam({
+    teamId: created.team.id,
+    expectedRevision: 1,
+    modelDefaults: { text: { provider: 'chat', model: 'current-model' } },
+  }), error => error.code === 'MODEL_CATALOG_UNAVAILABLE' && error.status === 503)
+  assert.equal(ctx.modelRouteCalls.catalog, 1)
+})
+
 test('backfills modelDefaults on legacy custom teams, project snapshots, and projects', async t => {
   const { ctx, host, store } = await setup(t)
   const team = await host.createCustomTeam({

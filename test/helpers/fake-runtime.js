@@ -8,6 +8,32 @@ export function fakeError(code, message) {
   return error
 }
 
+export function modelCatalog(models = [], options = {}) {
+  const groups = []
+  const byProvider = new Map()
+  for (const model of models) {
+    let group = byProvider.get(model.provider)
+    if (group === undefined) {
+      group = { id: model.provider, name: model.provider, models: [] }
+      byProvider.set(model.provider, group)
+      groups.push(group)
+    }
+    group.models.push({
+      id: model.model,
+      name: model.name ?? model.model,
+      ...(model.description === undefined ? {} : { description: model.description }),
+      ...(model.reasoning === undefined ? {} : { reasoning: structuredClone(model.reasoning) }),
+      ...(model.badge === undefined ? {} : { badge: structuredClone(model.badge) }),
+    })
+  }
+  return {
+    default: options.default ?? { provider: 'fake', model: 'fake-model' },
+    routableProviders: options.routableProviders ?? groups.map(group => group.id),
+    groups,
+    failures: structuredClone(options.failures ?? []),
+  }
+}
+
 class FakeUnit {
   constructor(backend, global = null) {
     this.backend = backend
@@ -452,7 +478,17 @@ class FakeSubagents {
 }
 
 export class FakeContext {
-  constructor({ writeDelayMs = 0, allowedRoutes = [], initialGlobal = null } = {}) {
+  constructor({
+    writeDelayMs = 0,
+    allowedRoutes = [],
+    catalogModels,
+    modelCatalog: catalog = null,
+    modelCatalogError,
+    modelSelectionError,
+    llmModels,
+    llmError,
+    initialGlobal = null,
+  } = {}) {
     this.backend = new FakeBackend({ writeDelayMs, initialGlobal })
     this.storage = { backend: new FakeBackendRegistry(this.backend) }
     this.agentMap = new Map()
@@ -465,6 +501,24 @@ export class FakeContext {
     this.sessions = new Map()
     this.services = new Map()
     this.agentCalls = { create: [], resume: [] }
+    this.modelRouteCalls = {
+      allowedRoutes: 0,
+      catalog: 0,
+      listModels: [],
+      isModelInCatalog: [],
+      resolveModelInfo: [],
+    }
+    this.modelRouteState = {
+      allowedRoutes,
+      catalogModels: catalogModels ?? (Array.isArray(allowedRoutes)
+        ? allowedRoutes.map(route => ({ provider: route.provider, model: route.model, name: route.model }))
+        : []),
+      catalog,
+      catalogError: modelCatalogError,
+      selectionError: modelSelectionError,
+      llmModels,
+      llmError,
+    }
     this.sessionControllerCalls = { create: [], resolveAgent: [], rename: [] }
     this.sessionTitles = new Map()
     this.logger = { error() {}, warn() {} }
@@ -523,7 +577,50 @@ export class FakeContext {
       },
     }
     this.agentDefaultModel = { currentSelection: () => ({ provider: 'fake', model: 'fake-model' }) }
-    this.subagentModelSelection = { allowedRoutes: () => structuredClone(allowedRoutes) }
+    this.subagentModelSelection = {
+      allowedRoutes: () => {
+        this.modelRouteCalls.allowedRoutes += 1
+        if (this.modelRouteState.selectionError !== undefined) throw this.modelRouteState.selectionError
+        const value = typeof this.modelRouteState.allowedRoutes === 'function'
+          ? this.modelRouteState.allowedRoutes()
+          : this.modelRouteState.allowedRoutes
+        return structuredClone(value)
+      },
+    }
+    this.services.set('modelController', {
+      catalog: async () => {
+        this.modelRouteCalls.catalog += 1
+        if (this.modelRouteState.catalogError !== undefined) throw this.modelRouteState.catalogError
+        return structuredClone(this.modelRouteState.catalog ?? modelCatalog(this.modelRouteState.catalogModels))
+      },
+    })
+    this.services.set('llm', {
+      listModels: async provider => {
+        this.modelRouteCalls.listModels.push(provider)
+        if (this.modelRouteState.llmError !== undefined) throw this.modelRouteState.llmError
+        if (this.modelRouteState.llmModels !== undefined) {
+          const models = typeof this.modelRouteState.llmModels === 'function'
+            ? await this.modelRouteState.llmModels(provider)
+            : this.modelRouteState.llmModels
+          return structuredClone(models)
+        }
+        return this.modelRouteState.catalogModels
+          .filter(model => model.provider === provider)
+          .map(model => ({ provider, id: model.model, name: model.name ?? model.model }))
+      },
+      isModelInCatalog: async (provider, model) => {
+        this.modelRouteCalls.isModelInCatalog.push({ provider, model })
+        if (this.modelRouteState.llmError !== undefined) throw this.modelRouteState.llmError
+        return this.modelRouteState.catalogModels.some(candidate => candidate.provider === provider && candidate.model === model)
+      },
+      resolveModelInfo: async (provider, model) => {
+        this.modelRouteCalls.resolveModelInfo.push({ provider, model })
+        if (this.modelRouteState.llmError !== undefined) throw this.modelRouteState.llmError
+        const candidate = this.modelRouteState.catalogModels.find(entry => entry.provider === provider && entry.model === model)
+        if (candidate === undefined) throw fakeError('LLM_MODEL_NOT_FOUND', `unknown model ${provider}/${model}`)
+        return structuredClone({ provider, id: model, name: candidate.name ?? model })
+      },
+    })
     this.subagents = new FakeSubagents(this)
     this.agentTeams = new FakeAgentTeams(this)
     this.sessionData = {
