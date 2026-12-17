@@ -40,6 +40,7 @@
 5. 新项目和导入项目默认只有负责人本人（`role=lead`），不再默认添加“通用执行者”。可以在项目详情中点击 **添加成员** 继续扩充，也可应用团队增量合并成员。添加成员时既可手动填写，也可从 **专家库** 选择 Agency 专家或本地自定义专家作为来源；手动成员支持可选 persona（人格提示词），保存为成员快照并注入成员 Session 的系统提示。除旧通用执行者迁移和预设版本同步外，项目成员仍只支持添加，不支持逐个移除。
 6. 新建任务时录入验收标准。执行人在任务详情中勾选验收清单、填写证据并提交验收；测试成员须亲自执行验证并记录真实证据，负责人进行整体审核后选择 **通过** 或 **退回**，并可填写反馈。任务只有同时满足 **原生状态为 `completed`、验收项非空且全部 `done`、负责人审核为 `approved`** 三个条件，工作台才显示并统计为已完成；仅标记原生完成或提交验收都不算完成。`team_update_task` 不再提供 `action=complete`，必须提交验收并由负责人审核，不能绕过验收直接完成。负责人不得代替测试成员验证或编造结果。
 7. 工作台按设置中的刷新间隔轮询（默认 5000 毫秒）。项目默认关闭 **自动推进**，用户启动负责人时自动开启（显式关闭的除外）；旧项目升级后不会静默开启，可手动打开开关或重新启动负责人。详见下节。
+8. 项目不再需要时，可在工作台总览卡片或项目详情中 **删除项目**。删除是破坏性操作，需在确认弹窗中明确确认；插件仅移除团队记录并归档关联会话，不删除项目目录、Session 日志或原生 Team 任务历史。详见下文 1.6.7 说明。
 
 ### 自动推进
 
@@ -113,7 +114,7 @@
 
 - **存储位置：** 预设团队来自代码常量；自定义团队、自定义专家、项目团队关联、团队快照与 persona 快照保存在现有 DSH Storage KV `dsh_agent_team` 单元的 global state 中。`customTeams` 与 `customExperts` 为独立数组，旧 `version=1` 数据缺少字段时按空数组/空值读取，不主动改写。
 - **读取视图：** GET 状态返回 `presetTeams`、`customTeams`、`customExperts`；专家列表 `experts` 是 Agency 导入专家与本地自定义专家的合并视图。底层 `experts` 仍只保存 Agency 数据，避免同步覆盖自定义专家。
-- **接口与工具：** HTTP actions 包括 `createCustomTeam`、`updateCustomTeam`、`deleteCustomTeam`、`createCustomExpert`、`updateCustomExpert`、`deleteCustomExpert`、`applyTeam`、`inspectProjectMigration`、`migrateProjectDirectory`、`rollbackProjectMigration`；模型工具包括 `team_list_teams`、`team_save_team`、`team_delete_team`、`team_save_custom_expert`、`team_delete_custom_expert`、`team_apply_team`。
+- **接口与工具：** HTTP actions 包括 `createCustomTeam`、`updateCustomTeam`、`deleteCustomTeam`、`createCustomExpert`、`updateCustomExpert`、`deleteCustomExpert`、`applyTeam`、`deleteProject`、`inspectProjectMigration`、`migrateProjectDirectory`、`rollbackProjectMigration`；模型工具包括 `team_list_teams`、`team_save_team`、`team_delete_team`、`team_save_custom_expert`、`team_delete_custom_expert`、`team_apply_team`、`team_delete_project`。
 - **使用限制：** 预设团队只读；自定义团队至少 1 名成员且不可重复引用同一位专家。persona 不能扩展权限或改变任务执行策略；团队与自定义专家仍仅保存在当前 DSH profile，不跨设备同步。
 
 | 对象 | 服务端限制 |
@@ -138,6 +139,13 @@
 已有项目需要更换协作目录时，可在项目详情中使用 **迁移目录**。迁移创建的是一个**副本项目**，不会移动、复制或改写源目录或目标目录中的文件；文件内容仍需用户自行同步。迁移也不会复制旧 Session 的对话历史。
 
 确认页会以警告色风险提示集中展示五项限制：不会改动原目录文件、旧项目暂停并变为只读、任务 ID 会变化、部分任务状态会重置，以及不继承对话上下文；真正阻断操作的预检错误继续使用错误色。用户只需查看风险并勾选单一确认项，不再逐项勾选；未确认时 **开始迁移** 不可用。预检阻塞、返回修改目录和副本启动前回滚流程保持不变。
+
+### 1.6.7 安全删除项目
+
+- **删除入口：** 工作台总览卡片与项目详情页头均提供 **删除项目** 入口，不可用时显示阻断原因，并通过确认弹窗执行；侧栏团队抽屉与原有 Workspace/Session 列表保持不变。
+- **接口与安全门禁：** 界面使用 Host/HTTP action `deleteProject`，`team_delete_project` 仅允许项目负责人调用；删除受安全门禁约束，仅允许已迁移的源项目或完全未启动且无任务与交付数据的空项目，明确拒绝迁移副本和仍在运行的项目。
+- **保留边界：** 删除仅移除插件维护的团队记录（项目、成员与验收元数据），并归档关联会话；**不会删除项目目录、Session 日志或原生 Team 任务历史**。需要保留目录中的文件时，无需另行迁移或复制。
+- **分支状态：** 本仓库现有功能与修复分支均已合并 `master`。
 
 ### 1.6.6 迁移负责人启动修复
 
@@ -284,6 +292,7 @@ backdrop 继续保持 `transparent` 且不使用 `backdrop-filter`，仍承担�
 | --- | --- |
 | `team_create_project` | 创建项目；可选 `teamId` 应用预设或自定义团队，由根 Agent 调用时绑定当前 Session 为负责人 |
 | `team_list_projects` | 列出项目 |
+| `team_delete_project` | 仅项目负责人可调用；安全删除符合条件的团队项目并归档关联会话，不删除项目目录、Session 日志或原生 Team 任务历史 |
 | `team_list_teams` | 列出插件预设团队与自定义团队 |
 | `team_save_team` | 创建或更新自定义团队；更新时使用 `expectedRevision` CAS |
 | `team_delete_team` | 删除自定义团队；使用 `expectedRevision` CAS |
@@ -324,7 +333,7 @@ backdrop 继续保持 `transparent` 且不使用 `backdrop-filter`，仍承担�
 - **存储单元：** DSH Storage KV `unit` 为 `dsh_agent_team`，`version` 为 `1`，`hasGlobal=true`，`layout=single`，不声明额外表。后端优先使用插件的 `config.storageBackend`，否则使用 `json`，再否则使用第一个可用的 KV backend。使用 JSON backend 时，默认文件为 `<storage-json.root>/dsh_agent_team.json`；`storage-json.root` 由当前 DSH profile 配置。
 - **同步范围：** 当前版本仅使用当前 DSH profile 的本地数据，不上云、不跨设备同步。
 - **备份：** 需要完整备份时，应同时保留负责人 Session 日志和插件本地数据；只备份其中一份会导致任务与验收元数据无法完整对应。
-- **停用：** 停用插件不会删除原生 Team 任务。工作台不提供删除项目的入口；自定义团队与自定义专家可在团队库/专家库删除，模型工具 `team_update_task` 支持原生任务的 `delete` 操作。
+- **停用与删除：** 停用插件不会删除原生 Team 任务。工作台可通过 **删除项目** 移除团队记录并归档关联会话，但不会删除项目目录、Session 日志或原生 Team 任务历史；自定义团队与自定义专家可在团队库/专家库删除，模型工具 `team_update_task` 支持原生任务的 `delete` 操作。
 
 ## 限制
 
@@ -333,7 +342,7 @@ backdrop 继续保持 `transparent` 且不使用 `backdrop-filter`，仍承担�
 - 不提供自动 PMO 或复杂权限/审批流；自动推进只负责现有任务流转，验收审核仍由负责人完成，超过自动审核上限后转人工。
 - 项目成员管理仅支持添加或通过应用团队扩充，不支持逐个移除；旧通用执行者按迁移规则移除，退役预设成员在任务安全迁移后由版本同步移除；自定义团队模板的成员可在编辑器中调整。
 - Agency 专家元数据与中文 persona 已内置，不依赖安装 Agency 插件；Agency 插件仅用于后续元数据同步，同步或 persona 服务不可用时保留内置数据与团队能力。
-- 工作台不提供删除项目、任务或成员的入口；自定义团队与自定义专家可在团队库/专家库删除，任务删除仅通过模型工具 `team_update_task` 的 `delete` 操作执行。UI 没有重命名或归档项目入口。
+- 工作台提供安全的 **删除项目** 入口，但不提供删除任务或成员的入口；自定义团队与自定义专家可在团队库/专家库删除，任务删除仅通过模型工具 `team_update_task` 的 `delete` 操作执行。UI 没有重命名或归档项目入口。
 - 项目目录迁移创建副本项目，不移动或复制目录文件，也不复制 Session 历史；源项目迁移后暂停只读，副本启动前才可回滚。已绑定 Workspace 或 Session 的项目不能通过 `updateProject(directory)` 直接改目录。
 - 验收标准在新建任务时录入，任务详情中的清单用于提交验收前勾选；UI 未设置验收项时显示“未设置验收项”。
 - **完成门禁：** 任务只有同时满足原生状态 `completed`、验收项非空且全部 `done`、负责人审核 `approved` 三个条件，工作台才显示并统计为已完成；仅原生完成或提交验收都不算完成。

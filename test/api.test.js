@@ -55,7 +55,7 @@ function agencyCatalog() {
   }
 }
 
-test('registers the authenticated exact route and all eighteen JSON tools', async t => {
+test('registers the authenticated exact route and all nineteen JSON tools', async t => {
   const ctx = new FakeContext()
   await apply(ctx, {})
   t.after(() => ctx.dispose())
@@ -68,6 +68,7 @@ test('registers the authenticated exact route and all eighteen JSON tools', asyn
     'team_apply_team',
     'team_create_project',
     'team_delete_custom_expert',
+    'team_delete_project',
     'team_delete_team',
     'team_dispatch_task',
     'team_get_project',
@@ -450,7 +451,7 @@ test('keeps bundled experts when Agency is unavailable and preserves explicit im
   t.after(() => ctx.dispose())
   await settle()
   assert.equal(ctx.routes.length, 1)
-  assert.equal(ctx.toolDefinitions.length, 18)
+  assert.equal(ctx.toolDefinitions.length, 19)
   assert.deepEqual(warnings, [])
 
   const state = mockResponse()

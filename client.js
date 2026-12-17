@@ -105,6 +105,9 @@ window.__ModuleLoader__.load({
       TEAM_MEMBER_NOT_FOUND: 'error_not_found',
       TEAM_NOT_FOUND: 'error_team_not_found',
       CUSTOM_TEAM_NOT_FOUND: 'error_team_not_found',
+      PROJECT_NOT_FOUND: 'error_not_found',
+      PROJECT_DELETE_CONFIRM_REQUIRED: 'projectDeleteConfirmRequired',
+      PROJECT_DELETE_BLOCKED: 'projectDeleteBlockedNotMigrated',
       TEAM_CONFLICT: 'error_conflict',
       CUSTOM_TEAM_CONFLICT: 'error_conflict',
       TEAM_REVISION_CONFLICT: 'teamConflictTitle',
@@ -169,6 +172,12 @@ window.__ModuleLoader__.load({
       STORAGE_STATE_INVALID: 'error_storage_state_invalid',
       STORE_CLOSED: 'error_store_closed',
       INTERNAL: 'error_general',
+    });
+    const PROJECT_DELETE_BLOCKER_KEYS = Object.freeze({
+      not_migrated: 'projectDeleteBlockedNotMigrated',
+      running: 'projectDeleteBlockedRunning',
+      has_tasks: 'projectDeleteBlockedTasks',
+      native_state_unknown: 'projectDeleteBlockedNativeState',
     });
     const modelCatalogStore = {
       snapshot: { routes: [], failures: [], loading: true, error: '', errorDetail: '', loaded: false },
@@ -566,6 +575,18 @@ window.__ModuleLoader__.load({
       taskDetails: '任务详情',
       taskSessionLabel: '任务会话：{title}',
       projectDetails: '项目详情',
+      projectDelete: '删除项目',
+      projectDeleteConfirmTitle: '删除项目“{name}”？',
+      projectDeleteConfirmMessage: '此操作仅将项目从团队列表移除，并归档关联会话。\n不会删除磁盘目录或 Session 日志。\n此操作不可恢复。',
+      projectDeleteConfirm: '确认删除',
+      projectDeleting: '正在删除…',
+      projectDeleted: '项目已删除。',
+      projectDeleteWarnings: '警告：{warnings}',
+      projectDeleteConfirmRequired: '删除项目需要明确确认。',
+      projectDeleteBlockedNotMigrated: '仅已迁移源项目或完全未启动的空项目可以删除。',
+      projectDeleteBlockedRunning: '项目或关联会话仍在运行，请先停止后再删除。',
+      projectDeleteBlockedTasks: '项目仍有任务；仅已迁移源项目可以删除。',
+      projectDeleteBlockedNativeState: '暂时无法确认项目任务状态，请刷新后重试。',
       projectStats: '项目统计',
       projectTabsLabel: '项目视图',
       projectTabOverview: '概览',
@@ -1281,6 +1302,18 @@ window.__ModuleLoader__.load({
       taskDetails: 'Task details',
       taskSessionLabel: 'Task session: {title}',
       projectDetails: 'Project details',
+      projectDelete: 'Delete project',
+      projectDeleteConfirmTitle: 'Delete project “{name}”?',
+      projectDeleteConfirmMessage: 'This only removes the project from the team list and archives its associated sessions.\nIt does not delete the project directory or Session logs.\nThis action cannot be undone.',
+      projectDeleteConfirm: 'Delete project',
+      projectDeleting: 'Deleting…',
+      projectDeleted: 'Project deleted.',
+      projectDeleteWarnings: 'Warnings: {warnings}',
+      projectDeleteConfirmRequired: 'Deleting a project requires explicit confirmation.',
+      projectDeleteBlockedNotMigrated: 'Only a migrated source project or a completely unstarted empty project can be deleted.',
+      projectDeleteBlockedRunning: 'The project or an associated session is still running. Stop it before deleting.',
+      projectDeleteBlockedTasks: 'The project still has tasks; only a migrated source project can be deleted.',
+      projectDeleteBlockedNativeState: 'The project task state could not be verified. Refresh and retry.',
       projectStats: 'Project statistics',
       projectTabsLabel: 'Project views',
       projectTabOverview: 'Overview',
@@ -1651,6 +1684,9 @@ window.__ModuleLoader__.load({
 .at-meta-label{flex-shrink:0;color:var(--dsw-alias-label-secondary)}
 .at-meta-value{min-width:0;text-align:right;overflow-wrap:anywhere}
 .at-project-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:auto;padding-top:16px}
+.at-project-footer-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.at-project-delete-hint{margin:8px 0 0;color:var(--dsw-alias-state-error-primary);font-size:11px;text-align:right;overflow-wrap:anywhere}
+.at-detail-delete-hint{margin:-8px 0 18px;text-align:left}
 .at-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:260px;padding:32px;border:1px dashed var(--dsw-alias-border-l2);border-radius:14px;background:var(--dsw-alias-bg-layer-1);text-align:center}
 .at-empty-title{margin:0;font-size:17px;font-weight:650}
 .at-empty-body{max-width:460px;margin:0 0 8px;color:var(--dsw-alias-label-secondary)}
@@ -2212,6 +2248,7 @@ window.__ModuleLoader__.load({
 @keyframes at-sheet-in{from{transform:translateY(16px);opacity:0}to{transform:translateY(0);opacity:1}}
 @keyframes at-migration-progress{0%{transform:translateX(-110%)}100%{transform:translateX(310%)}}
 @media(max-width:680px){.at-detail-header{flex-direction:column}.at-detail-header .at-detail-actions{justify-content:flex-start}.at-project-summary{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:680px){.at-project-footer-actions{justify-content:flex-start}.at-project-delete-hint{text-align:left}}
 @media(max-width:680px){.at-task-session{align-items:flex-start;flex-direction:column}.at-task-session .at-button{width:100%}}
 @media(max-width:680px){.at-report-head{align-items:flex-start;flex-direction:column}.at-manual-intervention>summary{padding:12px}.at-manual-intervention-body{padding:0 12px 12px}}
 @media(max-width:680px){
@@ -2291,6 +2328,11 @@ window.__ModuleLoader__.load({
 
     function localizeError(error, t) {
       const code = error && typeof error.code === 'string' ? error.code : '';
+      if (code === 'PROJECT_DELETE_BLOCKED') {
+        const reason = error && typeof error.deleteReason === 'string' ? error.deleteReason : '';
+        const reasonKey = PROJECT_DELETE_BLOCKER_KEYS[reason];
+        if (reasonKey) return translate(t, reasonKey);
+      }
       const key = ERROR_CODE_KEYS[code];
       if (key) return translate(t, key);
       const message = error && typeof error.message === 'string' ? error.message : '';
@@ -2363,6 +2405,15 @@ window.__ModuleLoader__.load({
       const error = new Error(translate(t, key));
       error.code = code;
       const nestedDetail = detail && typeof detail.detail === 'object' ? detail.detail : null;
+      const errorDetails = detail && typeof detail.details === 'object'
+        ? detail.details
+        : body && typeof body.details === 'object' ? body.details : null;
+      const deleteReason = [
+        errorDetails && errorDetails.reason,
+        nestedDetail && nestedDetail.reason,
+        detail && detail.reason,
+      ].find(value => typeof value === 'string' && value.trim());
+      if (deleteReason) error.deleteReason = deleteReason.trim();
       const serverMessage = [
         detail && typeof detail.message === 'string' ? detail.message.trim() : '',
         detail && typeof detail.serverMessage === 'string' ? detail.serverMessage.trim() : '',
@@ -3081,7 +3132,8 @@ window.__ModuleLoader__.load({
 
     function isMigrationSourceProject(project) {
       const migration = projectDirectoryMigration(project);
-      return Boolean(migration && migration.state === 'superseded');
+      return Boolean(project && (migration && migration.state === 'superseded'
+        || typeof project.migratedToProjectId === 'string' && project.migratedToProjectId.trim() !== ''));
     }
 
     function isMigrationCopyProject(project) {
@@ -3093,7 +3145,32 @@ window.__ModuleLoader__.load({
 
     function isProjectReadOnly(project) {
       const migration = projectDirectoryMigration(project);
-      return Boolean(migration && ['preparing', 'staging', 'superseded'].includes(migration.state));
+      return isMigrationSourceProject(project)
+        || Boolean(migration && ['preparing', 'staging'].includes(migration.state));
+    }
+
+    function projectDeleteEligibility(project, tasks) {
+      const members = project && Array.isArray(project.members) ? project.members : [];
+      const lead = project && project.lead && typeof project.lead === 'object' ? project.lead : null;
+      const running = Boolean(lead && (lead.running === true || lead.status === 'running')
+        || members.some(member => member && (member.running === true || member.status === 'running'
+          || member.runtime?.running === true || member.runtime?.status === 'running')));
+      if (running) return { allowed: false, reasonKey: 'projectDeleteBlockedRunning' };
+      if (isMigrationSourceProject(project)) return { allowed: true, reasonKey: '' };
+      if (project && project.nativeStateError) return { allowed: false, reasonKey: 'projectDeleteBlockedNativeState' };
+      if (projectDirectoryMigration(project) || project?.migrationSourceProjectId !== undefined && project?.migrationSourceProjectId !== null) {
+        return { allowed: false, reasonKey: 'projectDeleteBlockedNotMigrated' };
+      }
+      const hasTasks = Boolean(project && Array.isArray(project.taskIds) && project.taskIds.length > 0
+        || Array.isArray(tasks) && tasks.length > 0);
+      if (hasTasks) return { allowed: false, reasonKey: 'projectDeleteBlockedTasks' };
+      const hasSessions = Boolean(lead && typeof lead.sessionId === 'string' && lead.sessionId.trim() !== ''
+        || members.some(member => member && (
+          typeof member.sessionId === 'string' && member.sessionId.trim() !== ''
+          || typeof member.teamOwnerSessionId === 'string' && member.teamOwnerSessionId.trim() !== ''
+        )));
+      if (hasSessions || project?.status !== 'active') return { allowed: false, reasonKey: 'projectDeleteBlockedNotMigrated' };
+      return { allowed: true, reasonKey: '' };
     }
 
     function normalizeImportResults(value) {
@@ -5367,10 +5444,12 @@ window.__ModuleLoader__.load({
       }, h(ExpertLibrary, { controller, snapshot, t, locale, showHeading: false }));
     }
 
-    function ConfirmDialog({ title, message, confirmLabel, cancelLabel, busy, onClose, onConfirm }) {
+    function ConfirmDialog({ title, message, confirmLabel, cancelLabel, busy, onClose, onConfirm, error = '' }) {
       const messageId = React.useId();
+      const errorId = React.useId();
       return h(Dialog, { title, closeLabel: cancelLabel, onClose, busy, describedBy: messageId },
         h('p', { className: 'at-confirm-copy', id: messageId }, message),
+        h(FormError, { message: error, id: errorId }),
         h('div', { className: 'at-form-actions' },
           h(Button, { onClick: onClose, disabled: busy }, cancelLabel),
           h(Button, { variant: 'danger', busy, onClick: onConfirm }, confirmLabel),
@@ -8235,7 +8314,7 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function Overview({ data, t, locale, onCreateProject, onImportProjects, onOpenProject, onStartLead, busy }) {
+    function Overview({ data, t, locale, onCreateProject, onImportProjects, onOpenProject, onStartLead, onDeleteProject, busy }) {
       const stats = data.overview || {};
       const projects = data.projects;
       const cards = [
@@ -8260,6 +8339,8 @@ window.__ModuleLoader__.load({
           const members = Array.isArray(project.members) ? project.members : [];
           const lead = project.lead || null;
           const readOnly = isProjectReadOnly(project);
+          const deleteEligibility = projectDeleteEligibility(project, projectTasks);
+          const deleteHintId = `at-project-delete-${String(project.id).replace(/[^a-zA-Z0-9_-]/g, '-')}-hint`;
           return h('article', { className: 'at-project-card', key: project.id },
             h('div', { className: 'at-project-card-head' },
               h('h3', { className: 'at-project-name' }, h('button', {
@@ -8287,8 +8368,17 @@ window.__ModuleLoader__.load({
             ),
             h('div', { className: 'at-project-footer' },
               h('span', { className: 'at-hint' }, `${translate(t, 'updated')} ${formatTime(project.updatedAt, locale, t)}`),
-              h(Button, { small: true, onClick: () => onOpenProject(project.id) }, translate(t, 'openProject')),
+              h('div', { className: 'at-project-footer-actions' },
+                h(Button, { small: true, onClick: () => onOpenProject(project.id) }, translate(t, 'openProject')),
+                h(Button, {
+                  small: true, variant: 'danger', onClick: () => onDeleteProject(project),
+                  disabled: Boolean(busy) || !deleteEligibility.allowed,
+                  title: deleteEligibility.allowed ? undefined : translate(t, deleteEligibility.reasonKey),
+                  'aria-describedby': deleteEligibility.allowed ? undefined : deleteHintId,
+                }, translate(t, 'projectDelete')),
+              ),
             ),
+            !deleteEligibility.allowed ? h('p', { className: 'at-project-delete-hint', id: deleteHintId }, translate(t, deleteEligibility.reasonKey)) : null,
           );
         })) : h('div', { className: 'at-empty' },
           h('h3', { className: 'at-empty-title' }, translate(t, 'emptyTitle')),
@@ -8733,10 +8823,11 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function ProjectDetail({ project, data, t, locale, busy, onBack, onStartLead, onOpenLead, onOpenMemberSession, onOpenDshProject, onOpenProject, onMigrateDirectory, onAddMember, onApplyTeam, onCreateTask, onOpenTask, onToggleAutoAdvance, onUpdateModelDefaults }) {
+    function ProjectDetail({ project, data, t, locale, busy, onBack, onStartLead, onOpenLead, onOpenMemberSession, onOpenDshProject, onOpenProject, onMigrateDirectory, onDeleteProject, onAddMember, onApplyTeam, onCreateTask, onOpenTask, onToggleAutoAdvance, onUpdateModelDefaults }) {
       const projectStatsTitleId = React.useId();
       const autoAdvanceId = React.useId();
       const tabIdPrefix = React.useId();
+      const deleteHintId = React.useId();
       const tabRefs = React.useRef([]);
       const [tabState, setTabState] = React.useState(() => ({
         projectId: project.id,
@@ -8804,6 +8895,7 @@ window.__ModuleLoader__.load({
       const lead = project.lead || null;
       const counts = taskStats(tasks);
       const readOnly = isProjectReadOnly(project);
+      const deleteEligibility = projectDeleteEligibility(project, tasks);
       const percent = completionPercent(project.completionRate, counts.total ? (counts.done / counts.total) * 100 : 0);
       const statCards = [
         [translate(t, 'statsTotal'), counts.total],
@@ -8837,8 +8929,15 @@ window.__ModuleLoader__.load({
               busy: busy === `openDshProject:${project.id}`,
               disabled: Boolean(busy) && busy !== `openDshProject:${project.id}`,
             }, busy === `openDshProject:${project.id}` ? translate(t, 'importOpeningDshProject') : translate(t, 'importOpenDshProject')) : null,
+            h(Button, {
+              small: true, variant: 'danger', onClick: () => onDeleteProject(project),
+              disabled: Boolean(busy) || !deleteEligibility.allowed,
+              title: deleteEligibility.allowed ? undefined : translate(t, deleteEligibility.reasonKey),
+              'aria-describedby': deleteEligibility.allowed ? undefined : deleteHintId,
+            }, translate(t, 'projectDelete')),
           ),
         ),
+        !deleteEligibility.allowed ? h('p', { className: 'at-project-delete-hint at-detail-delete-hint', id: deleteHintId }, translate(t, deleteEligibility.reasonKey)) : null,
         h(ProjectMigrationNotice, { project, data, t, onOpenProject }),
         h(NativeStateWarning, { project, t, busy, onStartLead, readOnly }),
         h(ManualIntervention, { t, hintKey: 'manualProjectHint', kind: 'project' },
@@ -9286,6 +9385,7 @@ window.__ModuleLoader__.load({
       const [notice, setNotice] = React.useState(null);
       const [view, setView] = React.useState({ kind: 'overview' });
       const [dialog, setDialog] = React.useState(null);
+      const [deleteError, setDeleteError] = React.useState('');
       const [busy, setBusy] = React.useState(null);
       const mountedRef = React.useRef(true);
       const busyRef = React.useRef(false);
@@ -9327,7 +9427,8 @@ window.__ModuleLoader__.load({
         const targetProject = projectId === undefined || projectId === null
           ? null
           : controller.getSnapshot().projects.find(item => String(item.id) === String(projectId));
-        if (isProjectReadOnly(targetProject)) {
+        const deleteMigratedSource = action === 'deleteProject' && isMigrationSourceProject(targetProject);
+        if (isProjectReadOnly(targetProject) && !deleteMigratedSource) {
           const readOnlyError = new Error(translate(actionT, 'migrationReadOnlyAction'));
           if (mountedRef.current) setNotice({ tone: 'error', message: readOnlyError.message });
           throw readOnlyError;
@@ -9343,7 +9444,13 @@ window.__ModuleLoader__.load({
             if (mountedRef.current) setNotice({ tone: 'error', message: translate(actionT, 'actionSubmittedRefreshFailed') });
             return result;
           }
-          if (mountedRef.current && successKey) setNotice({ tone: 'success', message: translate(actionT, successKey) });
+          if (mountedRef.current && successKey) {
+            const warnings = action === 'deleteProject' ? reportTextList(result && result.warnings) : [];
+            const message = warnings.length
+              ? `${translate(actionT, successKey)} ${translate(actionT, 'projectDeleteWarnings', { warnings: warnings.join('; ') })}`
+              : translate(actionT, successKey);
+            setNotice({ tone: 'success', message });
+          }
           return result;
         } catch (actionError) {
           const message = action === 'migrateProjectDirectory' || action === 'rollbackProjectMigration'
@@ -9358,6 +9465,47 @@ window.__ModuleLoader__.load({
       }, [controller, ensureLocale, locale, refresh, t]);
 
       const openProject = projectId => setView({ kind: 'project', projectId });
+      const openDeleteProject = project => {
+        setDeleteError('');
+        setDialog({ kind: 'deleteProject', projectId: project.id });
+      };
+      const deleteProject = async project => {
+        const projectId = project.id;
+        const result = await runAction(
+          'deleteProject',
+          { projectId, confirm: true },
+          'projectDeleted',
+          `deleteProject:${projectId}`,
+        );
+        if (mountedRef.current) {
+          setView(current => {
+            if (current.projectId === undefined || current.projectId === null
+              || String(current.projectId) !== String(projectId)) return current;
+            const stillPresent = controller.getSnapshot().projects.some(item => String(item.id) === String(projectId));
+            return (result && result.deleted === true) || !stillPresent ? { kind: 'overview' } : current;
+          });
+        }
+        return result;
+      };
+      const confirmDeleteProject = async () => {
+        if (!dialogProject || busyRef.current) return;
+        const latestSnapshot = controller.getSnapshot();
+        const latestProject = latestSnapshot.projects.find(item => String(item.id) === String(dialogProject.id));
+        const eligibility = projectDeleteEligibility(latestProject, latestProject ? tasksForProject(latestSnapshot, latestProject) : []);
+        if (!latestProject || !eligibility.allowed) {
+          if (mountedRef.current) setDeleteError(translate(t, eligibility.reasonKey || 'projectDeleteBlockedNotMigrated'));
+          return;
+        }
+        try {
+          await deleteProject(latestProject);
+          if (mountedRef.current) {
+            setDeleteError('');
+            setDialog(null);
+          }
+        } catch (deleteActionError) {
+          if (mountedRef.current) setDeleteError(localizeError(deleteActionError, t));
+        }
+      };
       const startLead = project => runAction(
         'startLead',
         { projectId: project.id },
@@ -9450,7 +9598,7 @@ window.__ModuleLoader__.load({
       const currentTask = view.kind === 'task'
         ? data.tasks.find(task => task.projectId === view.projectId && task.id === view.taskId)
         : null;
-      const dialogProject = dialog && (dialog.kind === 'task' || dialog.kind === 'member' || dialog.kind === 'applyTeam' || dialog.kind === 'migration')
+      const dialogProject = dialog && (dialog.kind === 'task' || dialog.kind === 'member' || dialog.kind === 'applyTeam' || dialog.kind === 'migration' || dialog.kind === 'deleteProject')
         ? data.projects.find(project => String(project.id) === String(dialog.projectId))
         : null;
 
@@ -9544,6 +9692,7 @@ window.__ModuleLoader__.load({
           onImportProjects: () => setDialog({ kind: 'import' }),
           onOpenProject: openProject,
           onStartLead: startLead,
+          onDeleteProject: openDeleteProject,
         });
       } else if (!currentProject || (view.kind === 'task' && !currentTask)) {
         content = h('div', { className: 'at-empty' },
@@ -9561,6 +9710,7 @@ window.__ModuleLoader__.load({
           onOpenDshProject: () => openDshProject(currentProject),
           onOpenProject: openProject,
           onMigrateDirectory: () => setDialog({ kind: 'migration', projectId: currentProject.id }),
+          onDeleteProject: openDeleteProject,
           onAddMember: () => setDialog({ kind: 'member', projectId: currentProject.id }),
           onApplyTeam: () => setDialog({ kind: 'applyTeam', projectId: currentProject.id }),
           onCreateTask: () => setDialog({ kind: 'task', projectId: currentProject.id }),
@@ -9642,6 +9792,20 @@ window.__ModuleLoader__.load({
           onRollback: rollbackProjectMigration,
           onOpenProject: openMigrationProject,
           workspaceService: resolveUiWorkspace(ctx),
+        }) : null,
+        dialog && dialog.kind === 'deleteProject' && dialogProject ? h(ConfirmDialog, {
+          title: translate(t, 'projectDeleteConfirmTitle', { name: dialogProject.name }),
+          message: translate(t, 'projectDeleteConfirmMessage'),
+          confirmLabel: translate(t, busy === `deleteProject:${dialogProject.id}` ? 'projectDeleting' : 'projectDeleteConfirm'),
+          cancelLabel: translate(t, 'cancel'),
+          busy: busy === `deleteProject:${dialogProject.id}`,
+          error: deleteError,
+          onClose: () => {
+            if (busyRef.current) return;
+            setDeleteError('');
+            setDialog(null);
+          },
+          onConfirm: confirmDeleteProject,
         }) : null,
         dialog && dialog.kind === 'member' && dialogProject ? h(AddMemberDialog, {
           t, project: dialogProject, experts: data.experts, busy, onClose: () => setDialog(null),
