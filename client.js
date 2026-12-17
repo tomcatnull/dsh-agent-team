@@ -1889,7 +1889,7 @@ window.__ModuleLoader__.load({
 .at-dialog.at-import-dialog{width:min(880px,calc(100vw - 40px));max-height:85vh}
 .at-dialog.at-migration-dialog{width:min(760px,calc(100vw - 40px));max-height:90vh}
 .at-import-dialog-backdrop{padding:20px}
-.at-migration-dialog-backdrop{padding:20px}
+.at-migration-dialog-backdrop{padding:20px;background:rgba(0,0,0,.62)}
 .at-dialog button:focus-visible,.at-dialog input:focus-visible,.at-dialog select:focus-visible,.at-dialog textarea:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
 .at-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:18px}
 .at-dialog-title{margin:0;font-size:18px;font-weight:650}
