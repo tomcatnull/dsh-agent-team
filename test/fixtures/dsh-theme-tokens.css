@@ -1,0 +1,22 @@
+/*
+ * Relevant token snapshot from @deepseek-ai/dsh-client-ui-theme 0.3.0-rc.4,
+ * src/styles/design-platform.css (light body rules and dark overrides).
+ * bg-base is the application base, bg-layer-1 is the primary raised surface,
+ * and bg-overlay is a distinct opaque gray overlay/popover surface, not a mask.
+ */
+body {
+  --dsw-static-neutral-bluish-00: rgb(255, 255, 255);
+  --dsw-static-neutral-bluish-150: rgb(233, 236, 242);
+  --dsw-static-neutral-bluish-700: rgb(97, 102, 107);
+  --dsw-static-neutral-bluish-875: rgb(35, 35, 36);
+  --dsw-static-neutral-bluish-950: rgb(21, 21, 23);
+  --dsw-alias-bg-base: var(--dsw-static-neutral-bluish-00);
+  --dsw-alias-bg-layer-1: var(--dsw-static-neutral-bluish-00);
+  --dsw-alias-bg-overlay: var(--dsw-static-neutral-bluish-150);
+}
+
+body[data-ds-dark-theme] {
+  --dsw-alias-bg-base: var(--dsw-static-neutral-bluish-950);
+  --dsw-alias-bg-layer-1: var(--dsw-static-neutral-bluish-875);
+  --dsw-alias-bg-overlay: var(--dsw-static-neutral-bluish-700);
+}

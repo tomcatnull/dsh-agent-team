@@ -2,6 +2,14 @@
 
 本项目使用 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.6.5] - 2026-12-18
+
+### 修复
+
+- 修复 1.6.4 移除 backdrop 蒙层后浮层本体仍呈灰色的问题。根因是将不透明灰色表面 token `bg-overlay` 误当作透明遮罩；团队抽屉、通用 Dialog、吸底 footer 与错误提示现统一使用 `--at-surface: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base))`，在明暗主题下使用 `bg-layer-1` 实心表面。
+- 迁移风险提示的 fallback 从 `bg-overlay` 改为 `bg-base`；backdrop 继续保持透明且不使用 `backdrop-filter`。
+- 增加 dark/light token 色值回归测试，确认 `bg-overlay` 与 `bg-layer-1` / `bg-base` 是不同的表面语义，并锁定 `bg-layer-1 → bg-base` 的回退顺序。
+
 ## [1.6.4] - 2026-12-18
 
 ### 改进

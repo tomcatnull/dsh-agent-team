@@ -4,6 +4,7 @@ import test from 'node:test'
 
 const clientSource = await readFile(new URL('../client.js', import.meta.url), 'utf8')
 const stylesheet = clientSource.match(/const stylesheet = `([\s\S]*?)`;/)?.[1]
+const themeTokenStylesheet = await readFile(new URL('./fixtures/dsh-theme-tokens.css', import.meta.url), 'utf8')
 assert.ok(stylesheet, 'client.js must define the overlay stylesheet')
 
 function extractTopLevelFunction(name) {
@@ -25,10 +26,53 @@ function ruleForSelector(selector) {
   return rules[0].body
 }
 
+function backgroundRuleForSelector(selector) {
+  const rules = cssRules()
+    .filter(rule => rule.selectors.includes(selector))
+    .map(rule => rule.body)
+    .filter(body => /(?:^|;)background:/.test(body))
+  assert.equal(rules.length, 1, `${selector} must have one background-painting rule`)
+  return rules[0]
+}
+
 function sharedRuleForSelectors(selectors) {
   const rules = cssRules().filter(rule => selectors.every(selector => rule.selectors.includes(selector)))
   assert.equal(rules.length, 1, `${selectors.join(', ')} must share one CSS rule`)
   return rules[0].body
+}
+
+function themeVariables(dark = false) {
+  const variables = {}
+  for (const match of themeTokenStylesheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const selector = match[1].replace(/\/\*[\s\S]*?\*\//g, '').trim()
+    if (selector !== 'body' && !(dark && selector === 'body[data-ds-dark-theme]')) continue
+    for (const declaration of match[2].matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) {
+      variables[declaration[1]] = declaration[2].trim()
+    }
+  }
+  return variables
+}
+
+function resolveCssValue(value, variables, seen = new Set()) {
+  const trimmed = value.trim()
+  const variable = trimmed.match(/^var\((--[\w-]+)(?:,([\s\S]*))?\)$/)
+  if (!variable) return trimmed
+  const [, name, fallback] = variable
+  assert.ok(!seen.has(name), `theme token ${name} must not be cyclic`)
+  if (Object.hasOwn(variables, name)) {
+    const nextSeen = new Set(seen)
+    nextSeen.add(name)
+    return resolveCssValue(variables[name], variables, nextSeen)
+  }
+  assert.notEqual(fallback, undefined, `theme token ${name} must be defined or have a fallback`)
+  return resolveCssValue(fallback, variables, seen)
+}
+
+function resolveRgb(value, variables) {
+  const resolved = resolveCssValue(value, variables)
+  const match = resolved.match(/^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/)
+  assert.ok(match, `${resolved} must be an opaque rgb color`)
+  return match.slice(1).map(Number)
 }
 
 function mobileStyleBlockContaining(token) {
@@ -64,10 +108,12 @@ test('dialog, drawer, and migration backdrops are transparent without an active 
   assert.doesNotMatch(stylesheet, /\.at-(?:dialog|drawer|migration-dialog)-backdrop[^{}]*\{[^}]*rgba\(/)
 })
 
-test('dialog and drawer share theme tokens and a neutral overlay shadow', () => {
+test('dialog and drawer share the raised surface token and a neutral shadow', () => {
   const sharedOverlay = sharedRuleForSelectors(['.at-dialog', '.at-drawer'])
+  assert.match(sharedOverlay, /(?:^|;)--at-surface:var\(--dsw-alias-bg-layer-1,var\(--dsw-alias-bg-base\)\)(?:;|$)/)
+  assert.match(sharedOverlay, /(?:^|;)background:var\(--at-surface\)(?:;|$)/)
+  assert.doesNotMatch(sharedOverlay, /--dsw-alias-bg-overlay/, 'the gray overlay token must not paint the panel surface')
   for (const token of [
-    '--dsw-alias-bg-overlay',
     '--dsw-alias-label-primary',
     '--dsw-alias-border-l2',
     '--dsw-alias-state-idle-primary',
@@ -75,7 +121,61 @@ test('dialog and drawer share theme tokens and a neutral overlay shadow', () => 
     assert.ok(sharedOverlay.includes(token), `the shared overlay rule must use ${token}`)
   }
   assert.match(sharedOverlay, /(?:^|;)box-shadow:[^;]+color-mix\([^;]+state-idle-primary[^;]+\)/)
-  assert.doesNotMatch(sharedOverlay, /--dsw-alias-bg-base/)
+})
+
+test('sticky footers and docked errors use the same surface as their dialog', () => {
+  for (const selector of ['.at-dialog-footer', '.at-form-error', '.at-import-footer', '.at-team-editor-footer']) {
+    const body = backgroundRuleForSelector(selector)
+    assert.match(body, /(?:^|;)background:var\(--at-surface\)(?:;|$)/, `${selector} must inherit the panel surface`)
+    assert.doesNotMatch(body, /--dsw-alias-bg-overlay/, `${selector} must not use the gray overlay token`)
+  }
+
+  const formError = extractTopLevelFunction('FormError')
+  assert.match(formError, /className:\s*`at-dialog-error\$\{docked \? ' at-form-error' : ''\}`/)
+  assert.match(formError, /role:\s*'alert'/)
+})
+
+test('DSH light and dark token values keep bg-overlay visually distinct from raised surfaces', () => {
+  const expected = {
+    light: {
+      base: [255, 255, 255],
+      layer1: [255, 255, 255],
+      overlay: [233, 236, 242],
+    },
+    dark: {
+      base: [21, 21, 23],
+      layer1: [35, 35, 36],
+      overlay: [97, 102, 107],
+    },
+  }
+
+  for (const [scheme, colors] of Object.entries(expected)) {
+    const variables = themeVariables(scheme === 'dark')
+    const resolved = Object.fromEntries(Object.entries(colors).map(([name]) => [
+      name,
+      resolveRgb(`var(--dsw-alias-bg-${name === 'layer1' ? 'layer-1' : name})`, variables),
+    ]))
+    assert.deepEqual(resolved, colors, `${scheme} token values must retain their intended surface semantics`)
+    assert.notDeepEqual(resolved.overlay, resolved.layer1, `${scheme} bg-overlay must not be mistaken for the raised surface`)
+    assert.notDeepEqual(resolved.overlay, resolved.base, `${scheme} bg-overlay must not be mistaken for the application base`)
+    assert.ok(Math.max(...resolved.overlay) - Math.min(...resolved.overlay) <= 12, `${scheme} bg-overlay must remain a neutral gray surface`)
+  }
+})
+
+test('the overlay surface resolves to bg-layer-1 with a bg-base fallback in both themes', () => {
+  const sharedOverlay = sharedRuleForSelectors(['.at-dialog', '.at-drawer'])
+  const surface = sharedOverlay.match(/(?:^|;)--at-surface:([^;]+);/)?.[1]
+  assert.ok(surface, 'dialog and drawer must define --at-surface')
+
+  for (const [scheme, expected] of Object.entries({
+    light: { layer1: [255, 255, 255], base: [255, 255, 255] },
+    dark: { layer1: [35, 35, 36], base: [21, 21, 23] },
+  })) {
+    const variables = themeVariables(scheme === 'dark')
+    assert.deepEqual(resolveRgb(surface, variables), expected.layer1)
+    delete variables['--dsw-alias-bg-layer-1']
+    assert.deepEqual(resolveRgb(surface, variables), expected.base, `${scheme} must fall back to bg-base, never bg-overlay`)
+  }
 })
 
 test('expanded drawer projects use a brand tint and leading indicator', () => {
@@ -92,6 +192,8 @@ test('migration risks use warning semantics while blockers remain errors', () =>
   assert.ok(risk, 'the migration risk area must have warning-colored styles')
   assert.match(risk, /--dsw-alias-state-warn-primary/)
   assert.match(risk, /background:color-mix\(in srgb,var\(--dsw-alias-state-warn-primary[^;]+8%,/)
+  assert.match(risk, /var\(--dsw-alias-bg-layer-1,var\(--dsw-alias-bg-base\)\)/)
+  assert.doesNotMatch(risk, /--dsw-alias-bg-overlay/)
   assert.match(risk, /color:var\(--dsw-alias-label-primary/)
   assert.doesNotMatch(risk, /--dsw-alias-state-error-primary/)
 
