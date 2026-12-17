@@ -1092,12 +1092,139 @@ test('a failed start does not activate a ready migration, but a successful start
   assert.equal(notActivated.status, 'ready')
   assert.equal(notActivated.directoryMigration.state, 'ready')
   assert.equal(notActivated.directoryMigration.rollbackAvailable, true)
+  assert.equal(Object.hasOwn(notActivated.directoryMigration, 'leadBootstrapSentAt'), false)
 
   host.ensureProjectWorkspace = originalEnsureWorkspace
   const started = await host.startLead(targetId)
   assert.equal(started.project.status, 'active')
   assert.equal(started.project.directoryMigration.state, 'activated')
   assert.equal(started.project.directoryMigration.rollbackAvailable, false)
+  assert.equal(typeof started.project.directoryMigration.leadBootstrapSentAt, 'string')
+})
+
+test('bootstraps an already activated migration lead once and persists the marker across restarts', async t => {
+  const { host, ctx, store, request } = await migrationFixture(t)
+  const result = await host.migrateProjectDirectory(request)
+  const targetId = result.targetProjectId
+  const targetLead = ctx.agents.get(result.project.lead.sessionId)
+  assert.equal(targetLead.followups.length, 0)
+
+  const updated = await host.updateProject({
+    projectId: targetId,
+    goal: 'Continue from an already activated directory copy',
+  }, targetLead)
+  assert.equal(updated.project.status, 'ready')
+  assert.equal(updated.project.directoryMigration.state, 'activated')
+  assert.equal(Object.hasOwn(updated.project.directoryMigration, 'leadBootstrapSentAt'), false)
+
+  const started = await host.startLead(targetId)
+  assert.equal(started.project.status, 'active')
+  assert.equal(started.started, true)
+  assert.equal(targetLead.followups.length, 1)
+  assert.match(targetLead.followups[0].content[0].text, /Continue leading directory-copy project/)
+  assert.match(targetLead.followups[0].content[0].text, /team_plan_tasks/)
+
+  const stored = await store.read()
+  const storedTarget = stored.projects.find(project => project.id === targetId)
+  assert.equal(typeof storedTarget.directoryMigration.leadBootstrapSentAt, 'string')
+  assert.equal(Number.isNaN(Date.parse(storedTarget.directoryMigration.leadBootstrapSentAt)), false)
+  const bootstrapSentAt = storedTarget.directoryMigration.leadBootstrapSentAt
+
+  const repeated = await host.startLead(targetId)
+  assert.equal(repeated.started, false)
+  assert.equal(targetLead.followups.length, 1)
+  assert.equal(repeated.project.directoryMigration.leadBootstrapSentAt, bootstrapSentAt)
+
+  await host.dispose()
+  const reopenedStore = await MetadataStore.open(ctx)
+  const reopened = new TeamHost(ctx, reopenedStore, { subagentProvider: 'spawn' })
+  t.after(() => reopened.dispose())
+  const repeatedAfterRestart = await reopened.startLead(targetId)
+  assert.equal(repeatedAfterRestart.started, false)
+  assert.equal(targetLead.followups.length, 1)
+  assert.equal(repeatedAfterRestart.project.directoryMigration.leadBootstrapSentAt, bootstrapSentAt)
+})
+
+test('a failed bootstrap followup neither activates a ready migration nor writes the marker', async t => {
+  const { host, ctx, request } = await migrationFixture(t)
+  const result = await host.migrateProjectDirectory(request)
+  const targetId = result.targetProjectId
+  const targetLead = ctx.agents.get(result.project.lead.sessionId)
+  const originalFollowup = targetLead.followup.bind(targetLead)
+  targetLead.followup = () => { throw fakeError('FOLLOWUP_FAILED', 'injected bootstrap followup failure') }
+
+  await assert.rejects(host.startLead(targetId), error => error.code === 'FOLLOWUP_FAILED')
+  const failed = await host.getProject(targetId)
+  assert.equal(failed.status, 'ready')
+  assert.equal(failed.directoryMigration.state, 'ready')
+  assert.equal(failed.directoryMigration.rollbackAvailable, true)
+  assert.equal(Object.hasOwn(failed.directoryMigration, 'leadBootstrapSentAt'), false)
+  assert.equal(targetLead.followups.length, 0)
+
+  targetLead.followup = originalFollowup
+  const retried = await host.startLead(targetId)
+  assert.equal(retried.project.status, 'active')
+  assert.equal(retried.project.directoryMigration.state, 'activated')
+  assert.equal(typeof retried.project.directoryMigration.leadBootstrapSentAt, 'string')
+  assert.equal(targetLead.followups.length, 1)
+})
+
+test('does not send the bootstrap followup when persisting its marker fails', async t => {
+  const { host, ctx, store, request } = await migrationFixture(t)
+  const result = await host.migrateProjectDirectory(request)
+  const targetId = result.targetProjectId
+  const targetLead = ctx.agents.get(result.project.lead.sessionId)
+  const originalMutate = store.mutate.bind(store)
+  store.mutate = mutator => originalMutate(draft => {
+    const value = mutator(draft)
+    const target = draft.projects.find(project => project.id === targetId)
+    if (typeof target?.directoryMigration?.leadBootstrapSentAt === 'string') {
+      throw fakeError('MARKER_PERSIST_FAILED', 'injected bootstrap marker persistence failure')
+    }
+    return value
+  })
+
+  await assert.rejects(host.startLead(targetId), error => error.code === 'MARKER_PERSIST_FAILED')
+  store.mutate = originalMutate
+  const failed = await host.getProject(targetId)
+  assert.equal(failed.status, 'ready')
+  assert.equal(failed.directoryMigration.state, 'ready')
+  assert.equal(failed.directoryMigration.rollbackAvailable, true)
+  assert.equal(Object.hasOwn(failed.directoryMigration, 'leadBootstrapSentAt'), false)
+  assert.equal(targetLead.followups.length, 0)
+})
+
+test('keeps an activated migration safe when restoring a failed bootstrap also fails', async t => {
+  const { host, ctx, store, request } = await migrationFixture(t)
+  const result = await host.migrateProjectDirectory(request)
+  const targetId = result.targetProjectId
+  const targetLead = ctx.agents.get(result.project.lead.sessionId)
+  const originalFollowup = targetLead.followup.bind(targetLead)
+  targetLead.followup = () => { throw fakeError('FOLLOWUP_FAILED', 'injected bootstrap followup failure') }
+  const originalMutate = store.mutate.bind(store)
+  store.mutate = mutator => originalMutate(draft => {
+    const target = draft.projects.find(project => project.id === targetId)
+    const markerBefore = target?.directoryMigration?.leadBootstrapSentAt
+    const value = mutator(draft)
+    const markerAfter = target?.directoryMigration?.leadBootstrapSentAt
+    if (typeof markerBefore === 'string' && markerAfter === undefined) {
+      throw fakeError('ROLLBACK_PERSIST_FAILED', 'injected bootstrap rollback persistence failure')
+    }
+    return value
+  })
+  const errors = []
+  ctx.logger.error = message => errors.push(message)
+
+  await assert.rejects(host.startLead(targetId), error => error.code === 'MIGRATION_BOOTSTRAP_ROLLBACK_FAILED')
+  store.mutate = originalMutate
+  targetLead.followup = originalFollowup
+  const failed = await host.getProject(targetId)
+  assert.equal(failed.status, 'active')
+  assert.equal(failed.directoryMigration.state, 'activated')
+  assert.equal(failed.directoryMigration.rollbackAvailable, false)
+  assert.equal(typeof failed.directoryMigration.leadBootstrapSentAt, 'string')
+  assert.equal(targetLead.followups.length, 0)
+  assert.ok(errors.some(message => message.includes('failed to restore migration bootstrap state')))
 })
 
 test('keeps every source project write entry read-only after supersession and skips it in auto-advance', async t => {

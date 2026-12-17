@@ -139,6 +139,12 @@
 
 确认页会以警告色风险提示集中展示五项限制：不会改动原目录文件、旧项目暂停并变为只读、任务 ID 会变化、部分任务状态会重置，以及不继承对话上下文；真正阻断操作的预检错误继续使用错误色。用户只需查看风险并勾选单一确认项，不再逐项勾选；未确认时 **开始迁移** 不可用。预检阻塞、返回修改目录和副本启动前回滚流程保持不变。
 
+### 1.6.6 迁移负责人启动修复
+
+修复迁移副本因提前执行 `updateProject` 等成功写操作而保持 `status='ready'`、但 `directoryMigration.state='activated'` 后，再启动负责人仍未收到首次指令、留下空会话的问题。现在只要迁移副本尚未发送过负责人启动指令，`startLead` 就会补发一次迁移指令，并将项目激活为 `active`，同时持久化 `directoryMigration.leadBootstrapSentAt`；重复启动或 Host 重启后都不会重复发送。启动失败不会写入标记；首次指令发送失败会回滚激活与标记，若回滚也失败则保持 `active` / `activated` 且 `rollbackAvailable=false`，并返回 `MIGRATION_BOOTSTRAP_ROLLBACK_FAILED`，避免误允许回滚。
+
+迁移指令会先检查原生任务板：空任务板会明确要求负责人通过 `team_plan_tasks` 创建初始任务 DAG，并按需添加成员或应用团队后再派发；已有任务时继续沿用迁移后的任务，不重复创建。
+
 ### 1.6.5 浮层灰色修复
 
 修复 1.6.4 只移除了 backdrop 蒙层、浮层本体仍使用 `bg-overlay` 而呈现灰色的问题。`bg-overlay` 是 DSH 的不透明灰色浮层/弹出层表面 token，并不是透明遮罩；团队抽屉、通用 Dialog、吸底 footer 与错误提示现在统一通过 `--at-surface: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base))` 使用 `bg-layer-1` 实心表面，旧主题缺少该 token 时回退到 `bg-base`。迁移风险提示的 fallback 同步改为 `bg-base`，避免再次回退到灰色 `bg-overlay`。
@@ -184,6 +190,7 @@ backdrop 继续保持 `transparent` 且不使用 `backdrop-filter`，仍承担�
 | `MEMBER_OWNER_CREATE_FAILED` | 首次派发时成员 owner 因其他激活错误创建失败，`causeCode` 保留原始错误码 |
 | `MIGRATION_ID_CONFLICT` / `MIGRATION_NOT_FOUND` | 迁移幂等 ID 或回滚目标不匹配 |
 | `MIGRATION_ALREADY_ACTIVATED` | 副本已启动或已写入，不能回滚 |
+| `MIGRATION_BOOTSTRAP_ROLLBACK_FAILED` | 首次负责人指令发送失败且启动状态回滚也失败；项目保持 `active` / `activated` 且禁止回滚 |
 
 重复提交相同 `migrationId` 和相同参数会复用同一次迁移结果；同 ID 不同参数返回 `MIGRATION_ID_CONFLICT`。迁移失败会尽量回滚项目、任务元数据和本次新建的 Workspace 注册。
 
@@ -195,7 +202,7 @@ backdrop 继续保持 `transparent` 且不使用 `backdrop-filter`，仍承担�
 - 回滚与失败清理会停止本次创建的负责人和成员 owner Session 活动：对 `record.sessionIds` 调用 `workspaceRegistry.archiveSession(sessionId, { stopActivity: true })`。Session 日志仍会保留，结果中返回 `Migration created Session logs that were retained: ...` 警告。
 - 如果 `archiveSession` 不可用或调用失败，会尽力对相关 Workspace 调用 `detachSession`，并返回归档/停止失败、脱离失败等警告；归档失败还会写入日志 warning。复用的 Workspace 始终保留，只有本次迁移新建的 Workspace 注册才会尝试删除；删除失败同样作为警告返回，不会伪装成完全清理成功。
 - 副本启动后状态变为 `active` / `directoryMigration.state='activated'`，此时拒绝回滚，返回 `MIGRATION_ALREADY_ACTIVATED`。
-- 只有实际成功的写操作才会激活副本；失败、未授权或启动失败的操作不会激活副本，仍保持 `ready` 与 `rollbackAvailable=true`。
+- 只有实际成功的写操作才会激活副本；失败、未授权或常规启动失败不会激活副本，仍保持 `ready` 与 `rollbackAvailable=true`。若副本已因其他成功写操作提前激活，启动负责人时仍会补发首次迁移指令；该指令只发送一次并持久化标记。首次指令发送失败会回滚激活与标记；只有回滚也失败时才保持 `active` / `activated` 安全态并返回 `MIGRATION_BOOTSTRAP_ROLLBACK_FAILED`。
 - `updateProject(directory)` 只对完全未启动、未绑定 Workspace 且没有任何负责人或成员 Session 的项目保留原行为；一旦绑定，应使用目录迁移创建副本。
 - 目录迁移是用户操作，仅通过 Host/HTTP action `inspectProjectMigration`、`migrateProjectDirectory`、`rollbackProjectMigration` 提供，不新增智能体写工具。
 

@@ -2,6 +2,14 @@
 
 本项目使用 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.6.6] - 2026-12-18
+
+### 修复
+
+- 修复目录迁移副本提前执行 `updateProject` 等成功写操作、保持 `status='ready'` 但 `directoryMigration.state='activated'` 后，再启动负责人仍收到空会话、没有首次迁移指令的问题。`startLead` 现在会识别尚未完成启动引导的迁移副本并补发指令，再将项目激活为 `active`。
+- 新增并持久化 `directoryMigration.leadBootstrapSentAt`，重复启动及 Host 重启后不会重复发送负责人启动指令。迁移启动会在首次指令前原子写入激活与标记；指令发送失败时回滚到启动前状态，标记持久化失败时不会发送指令。若状态回滚也失败，则保持 `active` / `activated` 且 `rollbackAvailable=false`，返回 `MIGRATION_BOOTSTRAP_ROLLBACK_FAILED` 并记录错误，避免误允许回滚。
+- 迁移指令遇到空原生任务板时，明确要求负责人调用 `team_plan_tasks` 创建初始任务 DAG，并按需添加成员或应用团队后再派发；已有任务时不会重复创建。
+
 ## [1.6.5] - 2026-12-18
 
 ### 修复
