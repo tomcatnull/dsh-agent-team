@@ -625,6 +625,17 @@ window.__ModuleLoader__.load({
       teamGoal: '团队目标',
       teamTags: '标签',
       teamTagsHint: '多个标签请用逗号分隔。',
+      teamModelDefaults: '团队默认模型',
+      teamModelDefaultsHint: '为文本、代码、图片、音频和视频任务设置默认模型；留空时继承负责人或生成工具默认。',
+      modelDefaultsAuto: '自动（继承负责人/工具默认）',
+      modelDefaultsLoading: '正在加载可用模型…',
+      modelDefaultsLoadFailed: '可用模型加载失败，其他表单仍可继续编辑。',
+      modelDefaultsRetry: '重试加载模型',
+      modelDefaultsEmpty: '当前没有可用模型，将保留自动设置。',
+      modelDefaultsCurrentUnavailable: '当前保存的模型不在可用列表中，请重新选择。',
+      modelDefaultsTaskOverrideHint: '任务显式指定模型时优先于团队默认。',
+      modelDefaultsSaved: '团队默认模型已保存。',
+      modelDefaultsSaveFailed: '团队默认模型保存失败。',
       teamMembers: '团队成员',
       teamMemberCount: '{count} 名成员',
       teamRoleSummary: '角色摘要',
@@ -1229,6 +1240,17 @@ window.__ModuleLoader__.load({
       teamGoal: 'Team goal',
       teamTags: 'Tags',
       teamTagsHint: 'Separate multiple tags with commas.',
+      teamModelDefaults: 'Team default models',
+      teamModelDefaultsHint: 'Set default models for text, code, image, audio, and video tasks. Leave a field empty to inherit the lead or generation-tool default.',
+      modelDefaultsAuto: 'Automatic (inherit lead/tool default)',
+      modelDefaultsLoading: 'Loading available models…',
+      modelDefaultsLoadFailed: 'Available models could not be loaded. Other form fields remain editable.',
+      modelDefaultsRetry: 'Retry loading models',
+      modelDefaultsEmpty: 'No models are currently available. Automatic defaults will be kept.',
+      modelDefaultsCurrentUnavailable: 'The saved model is not in the available list. Select it again.',
+      modelDefaultsTaskOverrideHint: 'A model explicitly specified by a task takes precedence over the team default.',
+      modelDefaultsSaved: 'Team default models saved.',
+      modelDefaultsSaveFailed: 'Team default models could not be saved.',
       teamMembers: 'Team members',
       teamMemberCount: '{count} members',
       teamRoleSummary: 'Role summary',
@@ -1590,6 +1612,16 @@ window.__ModuleLoader__.load({
 .at-input:disabled,.at-select:disabled,.at-textarea:disabled{opacity:.6;cursor:not-allowed}
 .at-hint{margin:0;color:var(--dsw-alias-label-secondary);font-size:11px}
 .at-field-error{margin:0;color:var(--dsw-alias-state-error-primary);font-size:11px}
+.at-model-defaults{min-width:0;margin:18px 0 0;padding:14px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-2)}
+.at-model-defaults-legend{padding:0;color:var(--dsw-alias-label-primary);font-size:13px;font-weight:650}
+.at-model-defaults-hint{margin:6px 0 0;color:var(--dsw-alias-label-secondary);font-size:11px}
+.at-model-defaults-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:12px}
+.at-model-defaults-status{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0 0;color:var(--dsw-alias-label-secondary);font-size:12px}
+.at-model-defaults-error{margin:10px 0 0;padding:9px 10px;border:1px solid var(--dsw-alias-state-error-primary);border-radius:8px;color:var(--dsw-alias-state-error-primary);font-size:12px;overflow-wrap:anywhere}
+.at-model-defaults-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--dsw-alias-border-l1)}
+.at-model-defaults-message{margin:0;color:var(--dsw-alias-label-secondary);font-size:12px;overflow-wrap:anywhere}
+.at-model-defaults-message-success{color:var(--dsw-alias-state-success-primary)}
+.at-model-defaults-message-error{color:var(--dsw-alias-state-error-primary)}
 .at-conflict{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin:0 0 16px;padding:13px 14px;border:1px solid var(--dsw-alias-state-warn-primary);border-radius:10px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-state-warn-primary)}
 .at-conflict-title{margin:0;font-weight:650}
 .at-conflict-body{margin:4px 0 0;color:var(--dsw-alias-label-secondary)}
@@ -1901,6 +1933,7 @@ window.__ModuleLoader__.load({
     @media(max-width:680px){.at-header{flex-direction:column}.at-header-actions{justify-content:flex-start;width:100%}.at-projects{grid-template-columns:minmax(0,1fr)}.at-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.at-form-grid{grid-template-columns:minmax(0,1fr)}.at-dialog-backdrop{padding:10px}.at-dialog{max-height:calc(100vh - 20px);padding:18px}.at-dialog.at-import-dialog,.at-dialog.at-team-editor,.at-dialog.at-team-library-dialog{width:100vw;max-width:none;height:100dvh;max-height:100dvh;border:0;border-radius:0}.at-import-dialog-backdrop,.at-team-editor-backdrop,.at-team-library-dialog-backdrop{padding:0;align-items:stretch;justify-content:stretch}.at-import-toolbar{grid-template-columns:minmax(0,1fr)}.at-import-filter-row{justify-content:flex-start}.at-import-list{max-height:42vh}.at-import-footer{bottom:-18px;padding-bottom:18px}.at-team-editor-footer{bottom:-18px;padding-bottom:18px}.at-project-footer{align-items:flex-start;flex-direction:column}#at-team-drawer{inset:auto 0 0;bottom:var(--at-drawer-vv-bottom,0);left:var(--at-drawer-vv-left,0);right:0;width:var(--at-drawer-vv-width,auto);max-width:var(--at-drawer-vv-width,100%);box-sizing:border-box;height:fit-content;min-height:0;max-height:82vh;max-height:var(--at-drawer-vv-max-height,82dvh);overflow:hidden;padding-bottom:env(safe-area-inset-bottom,0px);border-right:0;border-top:1px solid var(--dsw-alias-border-l2);border-radius:14px 14px 0 0;animation-name:at-sheet-in}#at-team-drawer .at-drawer-body{flex:0 1 auto;min-height:0;overflow-y:auto}.at-settings-row,.at-drawer-wide .at-settings-row{grid-template-columns:minmax(0,1fr)}.at-settings-control{width:100%;max-width:360px}.at-expert-grid,.at-expert-filters,.at-source-options,.at-team-grid{grid-template-columns:minmax(0,1fr)}.at-expert-library-head,.at-team-library-head{flex-direction:column}.at-expert-library-head .at-button,.at-team-library-head .at-button{width:100%}.at-team-member-editor-head{align-items:flex-start;flex-direction:column}.at-apply-result-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.at-progress-bar,.at-drawer,.at-drawer-project-chevron,.at-switch-track,.at-switch-thumb{transition:none}.at-drawer{animation:none}.at-spinner{animation:none}}
 @media(max-width:680px){.at-dialog-footer{bottom:-18px;padding-bottom:18px}.at-form-error{bottom:80px}}
+@media(max-width:680px){.at-model-defaults-grid{grid-template-columns:minmax(0,1fr)}.at-model-defaults-footer{align-items:flex-start;flex-direction:column}.at-model-defaults-footer .at-button{width:100%}}
 @media(max-width:680px){.at-members-head .at-detail-actions{width:100%;justify-content:flex-start}}
 @media(max-width:420px){.at-member-heading{flex-direction:column}.at-member-actions .at-button{width:100%}}
 @media(max-width:680px){.at-dialog.at-team-preview{width:100vw;max-width:none;height:100dvh;max-height:100dvh;border:0;border-radius:0}.at-team-preview-backdrop{padding:0;align-items:stretch;justify-content:stretch}.at-team-card-members,.at-team-preview-details{grid-template-columns:minmax(0,1fr)}.at-team-preview-summary-row{grid-template-columns:minmax(0,1fr);gap:3px}.at-team-preview-member-head{align-items:flex-start;flex-direction:column}.at-team-preview-member-badges{justify-content:flex-start}.at-team-preview-footer .at-form-actions{width:100%}.at-team-preview-footer .at-button{flex:1 1 auto}}
@@ -2256,6 +2289,7 @@ window.__ModuleLoader__.load({
           description: typeof source.description === 'string' ? source.description.trim() : '',
           goal: typeof source.goal === 'string' ? source.goal.trim() : '',
           tags: normalizeStringList(source.tags),
+          modelDefaults: normalizeModelDefaults(source.modelDefaults),
           icon: typeof source.icon === 'string' && source.icon.trim() ? source.icon.trim() : '◆',
           members,
           revision: Number.isSafeInteger(source.revision) && source.revision >= 0 ? source.revision : 0,
@@ -2950,6 +2984,64 @@ window.__ModuleLoader__.load({
       return translate(t, `taskType_${normalizeTaskType(value)}`);
     }
 
+    function normalizeModelDefaultSelection(value) {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+      const provider = typeof value.provider === 'string' ? value.provider.trim() : '';
+      const model = typeof value.model === 'string' ? value.model.trim() : '';
+      return provider && model ? { provider, model } : null;
+    }
+
+    function normalizeModelDefaults(value) {
+      const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+      return Object.fromEntries(TASK_TYPES.map(taskType => [
+        taskType,
+        normalizeModelDefaultSelection(source[taskType]),
+      ]));
+    }
+
+    function normalizeAllowedModelRoutes(value) {
+      if (!Array.isArray(value)) return [];
+      const routes = new Map();
+      for (const item of value) {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+        const provider = typeof item.provider === 'string' ? item.provider.trim() : '';
+        const model = typeof item.model === 'string' ? item.model.trim() : '';
+        const taskTypes = TASK_TYPES.filter(taskType => Array.isArray(item.taskTypes) && item.taskTypes.includes(taskType));
+        if (!provider || !model || !taskTypes.length) continue;
+        const key = JSON.stringify([provider, model]);
+        const current = routes.get(key);
+        routes.set(key, {
+          provider,
+          model,
+          taskTypes: current ? TASK_TYPES.filter(taskType => current.taskTypes.includes(taskType) || taskTypes.includes(taskType)) : taskTypes,
+        });
+      }
+      return [...routes.values()];
+    }
+
+    function modelDefaultValue(selection) {
+      const normalized = normalizeModelDefaultSelection(selection);
+      return normalized ? JSON.stringify([normalized.provider, normalized.model]) : '';
+    }
+
+    function modelDefaultFromValue(value) {
+      if (typeof value !== 'string' || !value) return null;
+      try {
+        const parsed = JSON.parse(value);
+        return Array.isArray(parsed) && parsed.length === 2 ? normalizeModelDefaultSelection({
+          provider: parsed[0],
+          model: parsed[1],
+        }) : null;
+      } catch (error) {
+        return null;
+      }
+    }
+
+    function allowedModelsForTaskType(routes, taskType) {
+      return (Array.isArray(routes) ? routes : []).filter(route =>
+        Array.isArray(route.taskTypes) && route.taskTypes.includes(taskType));
+    }
+
     function isMediaTaskType(value) {
       return ['image', 'audio', 'video'].includes(normalizeTaskType(value));
     }
@@ -3518,6 +3610,97 @@ window.__ModuleLoader__.load({
         control,
         hint ? h('p', { className: 'at-hint', id: `${id}-hint` }, hint) : null,
         error ? h('p', { className: 'at-field-error', id: `${id}-error`, role: 'alert' }, error) : null,
+      );
+    }
+
+    function TeamModelDefaultsFields({ idPrefix = 'at-model-defaults', value, onChange, disabled = false, t, hint }) {
+      const defaults = normalizeModelDefaults(value);
+      const [routes, setRoutes] = React.useState([]);
+      const [loading, setLoading] = React.useState(true);
+      const [loadError, setLoadError] = React.useState('');
+      const [reloadToken, setReloadToken] = React.useState(0);
+
+      React.useEffect(() => {
+        let active = true;
+        const requestController = new AbortController();
+        setLoading(true);
+        setLoadError('');
+        postAction('listModelRoutes', {}, t, requestController.signal).then(data => {
+          if (!active || requestController.signal.aborted) return;
+          if (!data || !Array.isArray(data.allowedModels)) {
+            const invalidError = new Error(translate(t, 'error_invalid'));
+            invalidError.code = 'INVALID_RESPONSE';
+            throw invalidError;
+          }
+          setRoutes(normalizeAllowedModelRoutes(data.allowedModels));
+        }).catch(loadErrorValue => {
+          if (!active || requestController.signal.aborted || loadErrorValue.name === 'AbortError') return;
+          setRoutes([]);
+          setLoadError(localizeError(loadErrorValue, t));
+        }).finally(() => {
+          if (active && !requestController.signal.aborted) setLoading(false);
+        });
+        return () => {
+          active = false;
+          requestController.abort();
+        };
+      }, [t, reloadToken]);
+
+      const controlsDisabled = disabled || loading || Boolean(loadError);
+      const selectDefault = (taskType, nextValue) => {
+        if (typeof onChange !== 'function') return;
+        onChange({
+          ...defaults,
+          [taskType]: modelDefaultFromValue(nextValue),
+        });
+      };
+
+      return h('fieldset', {
+        className: 'at-model-defaults',
+        disabled,
+        'aria-busy': loading ? true : undefined,
+        'aria-labelledby': `${idPrefix}-legend`,
+        'aria-describedby': `${idPrefix}-hint`,
+      },
+        h('legend', { className: 'at-model-defaults-legend', id: `${idPrefix}-legend` }, translate(t, 'teamModelDefaults')),
+        h('p', { className: 'at-model-defaults-hint', id: `${idPrefix}-hint` }, hint || translate(t, 'teamModelDefaultsHint')),
+        loading ? h('div', { className: 'at-model-defaults-status', role: 'status' }, h(Spinner), translate(t, 'modelDefaultsLoading')) : null,
+        loadError ? h('div', { className: 'at-model-defaults-error', role: 'alert' },
+          h('p', null, `${translate(t, 'modelDefaultsLoadFailed')} ${loadError}`),
+          h(Button, { small: true, icon: 'refresh', onClick: () => setReloadToken(value => value + 1), disabled }, translate(t, 'modelDefaultsRetry')),
+        ) : null,
+        !loading && !loadError && !routes.length
+          ? h('p', { className: 'at-model-defaults-status', role: 'status' }, translate(t, 'modelDefaultsEmpty'))
+          : null,
+        h('div', { className: 'at-model-defaults-grid' }, TASK_TYPES.map(taskType => {
+          const fieldId = `${idPrefix}-${taskType}`;
+          const available = allowedModelsForTaskType(routes, taskType);
+          const selected = defaults[taskType];
+          const selectedValue = modelDefaultValue(selected);
+          const selectedAvailable = available.some(route => modelDefaultValue(route) === selectedValue);
+          const showSavedSelection = Boolean(selected) && !loading && !selectedAvailable;
+          return h(Field, {
+            key: taskType,
+            id: fieldId,
+            label: taskTypeLabel(t, taskType),
+            hint: showSavedSelection && !loadError ? translate(t, 'modelDefaultsCurrentUnavailable') : undefined,
+          }, h('select', {
+            id: fieldId,
+            className: 'at-select',
+            value: selectedValue,
+            disabled: controlsDisabled,
+            'aria-busy': loading ? true : undefined,
+            onChange: event => selectDefault(taskType, event.target.value),
+          },
+            h('option', { value: '' }, translate(t, 'modelDefaultsAuto')),
+            showSavedSelection ? h('option', { value: selectedValue, disabled: true },
+              `${selected.provider} / ${selected.model}`) : null,
+            available.map(route => h('option', {
+              key: modelDefaultValue(route),
+              value: modelDefaultValue(route),
+            }, `${route.provider} / ${route.model}`)),
+          ));
+        })),
       );
     }
 
@@ -4517,6 +4700,7 @@ window.__ModuleLoader__.load({
         description: source.description || '',
         goal: source.goal || '',
         tags: Array.isArray(source.tags) ? source.tags.join(', ') : '',
+        modelDefaults: normalizeModelDefaults(source.modelDefaults),
         members: sourceMembers.length ? sourceMembers.map((member, index) => {
           const resolved = resolveTeamMember(member, experts);
           return {
@@ -4547,6 +4731,7 @@ window.__ModuleLoader__.load({
         description: draft.description.trim(),
         goal: draft.goal.trim(),
         tags: normalizeStringList(draft.tags),
+        modelDefaults: normalizeModelDefaults(draft.modelDefaults),
         members: draft.members.map(member => ({
           id: member.id,
           source: member.source,
@@ -4816,6 +5001,13 @@ window.__ModuleLoader__.load({
               }),
             ),
           ),
+          h(TeamModelDefaultsFields, {
+            idPrefix: `${idPrefix}-model-defaults`,
+            value: draft.modelDefaults,
+            onChange: value => updateField('modelDefaults', value),
+            disabled: saving,
+            t,
+          }),
           h('section', { style: { marginTop: '18px' }, 'aria-labelledby': `${idPrefix}-members-title` },
             h('div', { className: 'at-section-head' },
               h('h3', { className: 'at-panel-title', id: `${idPrefix}-members-title`, style: { margin: 0 } },
@@ -7387,7 +7579,90 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function ProjectDetail({ project, data, t, locale, busy, onBack, onStartLead, onOpenLead, onOpenMemberSession, onOpenDshProject, onAddMember, onApplyTeam, onCreateTask, onOpenTask, onToggleAutoAdvance }) {
+    function ProjectModelDefaultsPanel({ project, t, busy = false, disabled = false, onUpdateModelDefaults }) {
+      const idPrefix = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
+      const projectDefaults = normalizeModelDefaults(project.modelDefaults);
+      const projectSignature = JSON.stringify(projectDefaults);
+      const [draft, setDraft] = React.useState(projectDefaults);
+      const [baseline, setBaseline] = React.useState(projectSignature);
+      const [saving, setSaving] = React.useState(false);
+      const [error, setError] = React.useState('');
+      const [saved, setSaved] = React.useState(false);
+      const savingRef = React.useRef(false);
+      const dirtyRef = React.useRef(false);
+      const baselineRef = React.useRef(projectSignature);
+      const mountedRef = React.useRef(true);
+      const dirty = JSON.stringify(draft) !== baseline;
+      dirtyRef.current = dirty;
+      savingRef.current = saving;
+
+      React.useEffect(() => {
+        mountedRef.current = true;
+        return () => { mountedRef.current = false; };
+      }, []);
+
+      React.useEffect(() => {
+        if (savingRef.current || projectSignature === baselineRef.current || dirtyRef.current) return;
+        const next = normalizeModelDefaults(project.modelDefaults);
+        baselineRef.current = projectSignature;
+        setBaseline(projectSignature);
+        setDraft(next);
+        setError('');
+        setSaved(false);
+      }, [project.id, projectSignature]);
+
+      const save = async () => {
+        if (savingRef.current || busy || disabled || typeof onUpdateModelDefaults !== 'function') return;
+        const normalized = normalizeModelDefaults(draft);
+        const nextSignature = JSON.stringify(normalized);
+        savingRef.current = true;
+        setSaving(true);
+        setError('');
+        setSaved(false);
+        try {
+          await onUpdateModelDefaults(normalized);
+          if (!mountedRef.current) return;
+          baselineRef.current = nextSignature;
+          setBaseline(nextSignature);
+          setDraft(normalized);
+          setSaved(true);
+        } catch (saveError) {
+          if (mountedRef.current) setError(`${translate(t, 'modelDefaultsSaveFailed')} ${localizeError(saveError, t)}`);
+        } finally {
+          savingRef.current = false;
+          if (mountedRef.current) setSaving(false);
+        }
+      };
+
+      const pending = saving || Boolean(busy);
+      return h('section', { className: 'at-panel at-model-defaults-panel', 'aria-labelledby': `${idPrefix}-title` },
+        h('h3', { className: 'at-panel-title', id: `${idPrefix}-title` }, translate(t, 'teamModelDefaults')),
+        h('p', { className: 'at-hint' }, translate(t, 'modelDefaultsTaskOverrideHint')),
+        h(TeamModelDefaultsFields, {
+          idPrefix,
+          value: draft,
+          onChange: next => {
+            setDraft(next);
+            setError('');
+            setSaved(false);
+          },
+          disabled: pending || disabled,
+          t,
+        }),
+        h('div', { className: 'at-model-defaults-footer' },
+          saved ? h('p', { className: 'at-model-defaults-message at-model-defaults-message-success', role: 'status' }, translate(t, 'modelDefaultsSaved')) : null,
+          error ? h('p', { className: 'at-model-defaults-message at-model-defaults-message-error', role: 'alert' }, error) : null,
+          h(Button, {
+            variant: 'primary',
+            busy: pending,
+            disabled: pending || disabled,
+            onClick: save,
+          }, saving ? translate(t, 'saving') : translate(t, 'save')),
+        ),
+      );
+    }
+
+    function ProjectDetail({ project, data, t, locale, busy, onBack, onStartLead, onOpenLead, onOpenMemberSession, onOpenDshProject, onAddMember, onApplyTeam, onCreateTask, onOpenTask, onToggleAutoAdvance, onUpdateModelDefaults }) {
       const projectStatsTitleId = React.useId();
       const autoAdvanceId = React.useId();
       const tabIdPrefix = React.useId();
@@ -7528,6 +7803,13 @@ window.__ModuleLoader__.load({
               h('div', { className: 'at-stats' }, statCards.map(([label, value]) => h(StatCard, { key: label, label, value }))),
               h(Progress, { value: percent, label: translate(t, 'progress') }),
             ),
+            h(ProjectModelDefaultsPanel, {
+              project,
+              t,
+              busy: busy === `updateModelDefaults:${project.id}`,
+              disabled: Boolean(busy),
+              onUpdateModelDefaults,
+            }),
             h('div', { className: 'at-project-summary' },
               h('section', { className: 'at-panel' },
                 h('h3', { className: 'at-panel-title' }, translate(t, 'projectGoal')),
@@ -8172,6 +8454,12 @@ window.__ModuleLoader__.load({
             { projectId: currentProject.id, autoAdvance: Boolean(autoAdvance) },
             autoAdvance ? 'autoAdvanceEnabled' : 'autoAdvanceDisabled',
             `updateProject:${currentProject.id}`,
+          ),
+          onUpdateModelDefaults: modelDefaults => runAction(
+            'updateProject',
+            { projectId: currentProject.id, modelDefaults: normalizeModelDefaults(modelDefaults) },
+            'modelDefaultsSaved',
+            `updateModelDefaults:${currentProject.id}`,
           ),
         });
       } else {

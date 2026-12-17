@@ -88,6 +88,7 @@ test('registers the authenticated exact route and all eighteen JSON tools', asyn
     assert.equal(JSON.parse(tool.output.render({}, { ok: true })[0].text).ok, true)
   }
   const byName = new Map(ctx.toolDefinitions.map(tool => [tool.name, tool]))
+  assert.equal(byName.get('team_save_team').parameters.team.properties.modelDefaults.type, 'object')
   assert.deepEqual(byName.get('team_list_model_routes').parameters, {})
   assert.deepEqual(byName.get('team_list_experts').parameters, {
     division: { type: 'string', description: 'Optional division key or Chinese division label.' },
@@ -125,6 +126,23 @@ test('registers the authenticated exact route and all eighteen JSON tools', asyn
   assert.equal(report.summary.required, true)
   assert.deepEqual(report.deliverables.items, { type: 'string' })
   assert.deepEqual(report.risks.items, { type: 'string' })
+})
+
+test('serves allowed model capabilities through the listModelRoutes HTTP action', async t => {
+  const ctx = new FakeContext({ allowedRoutes: [{ provider: 'chat', model: 'chat-model' }] })
+  await apply(ctx, {})
+  t.after(() => ctx.dispose())
+  const response = mockResponse()
+  await ctx.routes[0].handler(request('POST', {
+    body: { action: 'listModelRoutes', payload: {} },
+    headers: { origin: 'http://127.0.0.1:9411' },
+  }), response.res, {})
+  assert.equal(response.state.status, 200)
+  const body = JSON.parse(response.state.body)
+  assert.equal(body.ok, true)
+  assert.deepEqual(body.data.allowedModels, [
+    { provider: 'chat', model: 'chat-model', taskTypes: ['text', 'code'] },
+  ])
 })
 
 test('serves GET state and returns the created project object from POST', async t => {

@@ -99,7 +99,7 @@ test('discovers generation tools from names, descriptions, and schemas without t
   assert.equal(discovered.video[0].modelParameter, 'modelId')
 })
 
-test('resolves chat inheritance and rejects text/code model overrides', () => {
+test('resolves chat inheritance and validates allowed text/code defaults and overrides', () => {
   const inherited = resolveModelRoute({ leadSelection: LEAD, title: 'Write notes' })
   assert.equal(inherited.status, 'ready')
   assert.equal(inherited.executor, 'chat')
@@ -107,13 +107,98 @@ test('resolves chat inheritance and rejects text/code model overrides', () => {
   assert.equal(inherited.model, 'fake-model')
   assert.equal(inherited.reasoningEffort, 'high')
   assert.equal(inherited.classificationSource, 'default')
+  assert.equal(inherited.modelDefaultSource, 'lead')
   assert.equal(resolveModelRoute({ leadSelection: LEAD, taskType: 'code' }).classificationSource, 'lead')
   assert.equal(resolveModelRoute({ leadSelection: LEAD, title: 'Implement a parser' }).classificationSource, 'heuristic')
-  assert.equal(resolveModelRoute({ leadSelection: LEAD, taskType: 'text', modelProvider: 'fake', model: 'fake-model' }).status, 'ready')
+  assert.throws(
+    () => resolveModelRoute({ leadSelection: LEAD, taskType: 'text', modelProvider: 'fake', model: 'fake-model' }),
+    /not an allowed subagent route/,
+  )
+  assert.equal(resolveModelRoute({
+    leadSelection: LEAD,
+    taskType: 'text',
+    modelProvider: 'fake',
+    model: 'fake-model',
+    allowedRoutes: [{ provider: 'fake', model: 'fake-model' }],
+  }).modelDefaultSource, 'task')
+  const teamDefault = resolveModelRoute({
+    leadSelection: LEAD,
+    taskType: 'code',
+    modelDefaults: { code: { provider: 'chat', model: 'coder' } },
+    allowedRoutes: [{ provider: 'chat', model: 'coder' }],
+  })
+  assert.equal(teamDefault.provider, 'chat')
+  assert.equal(teamDefault.model, 'coder')
+  assert.equal(teamDefault.modelDefaultSource, 'team')
+  const taskOverride = resolveModelRoute({
+    leadSelection: LEAD,
+    taskType: 'code',
+    modelDefaults: { code: { provider: 'chat', model: 'coder' } },
+    modelProvider: 'chat',
+    model: 'reviewer',
+    allowedRoutes: [{ provider: 'chat', model: 'coder' }, { provider: 'chat', model: 'reviewer' }],
+  })
+  assert.equal(taskOverride.model, 'reviewer')
+  assert.equal(taskOverride.modelDefaultSource, 'task')
   assert.throws(
     () => resolveModelRoute({ leadSelection: LEAD, taskType: 'code', model: 'other-model' }),
-    /must inherit the lead chat model/,
+    /not an allowed subagent route/,
   )
+  assert.throws(() => resolveModelRoute({
+    leadSelection: LEAD,
+    taskType: 'text',
+    model: 'wan2.7-image',
+    allowedRoutes: [{ provider: 'bailian-tokenplan', model: 'wan2.7-image' }],
+  }), /must be a non-media chat model/)
+})
+
+test('uses text then code defaults for media chat orchestration and keeps media default precedence', () => {
+  const allowedRoutes = [
+    { provider: 'chat', model: 'text-model' },
+    { provider: 'chat', model: 'code-model' },
+    { provider: 'bailian-tokenplan', model: 'wan2.7-image' },
+    { provider: 'bailian-tokenplan', model: 'wan2.7-image-pro' },
+  ]
+  const tools = [generationTool('image_generate', 'image', ['wan2.7-image', 'wan2.7-image-pro'])]
+  const route = resolveModelRoute({
+    leadSelection: LEAD,
+    taskType: 'image',
+    modelDefaults: {
+      text: { provider: 'chat', model: 'text-model' },
+      code: { provider: 'chat', model: 'code-model' },
+      image: { provider: 'bailian-tokenplan', model: 'wan2.7-image-pro' },
+    },
+    allowedRoutes,
+    tools,
+  })
+  assert.equal(route.model, 'wan2.7-image-pro')
+  assert.equal(route.modelDefaultSource, 'team')
+  assert.deepEqual(route.orchestrationModel, { provider: 'chat', model: 'text-model' })
+  const codeOrchestration = resolveModelRoute({
+    leadSelection: LEAD,
+    taskType: 'image',
+    modelDefaults: { code: { provider: 'chat', model: 'code-model' } },
+    allowedRoutes,
+    tools,
+  })
+  assert.deepEqual(codeOrchestration.orchestrationModel, { provider: 'chat', model: 'code-model' })
+  const override = resolveModelRoute({
+    leadSelection: LEAD,
+    taskType: 'image',
+    modelDefaults: { image: { provider: 'bailian-tokenplan', model: 'wan2.7-image-pro' } },
+    model: 'wan2.7-image',
+    allowedRoutes,
+    tools,
+  })
+  assert.equal(override.model, 'wan2.7-image')
+  assert.equal(override.modelDefaultSource, 'task')
+  assert.throws(() => resolveModelRoute({
+    leadSelection: LEAD,
+    taskType: 'image',
+    modelDefaults: { image: { provider: 'bailian-tokenplan', model: 'wan2.7-image-pro' } },
+    allowedRoutes,
+    tools: [generationTool('image_generate', 'image', ['wan2.7-image'])],
+  }), /not accepted by any available image generation tool/)
 })
 
 test('intersects tool model enums with allowed media routes in allowed-list order', () => {
@@ -203,7 +288,7 @@ test('creates blocked media tasks without tools and clears the block when a tool
   assert.match(ctx.agents.get(dispatched.sessionId).followups[0].content[0].text, /bailian-tokenplan\/wan2\.7-image/)
 })
 
-test('routes image, audio, and video tasks to their matching tools without child agentOptions', async t => {
+test('routes image, audio, and video tasks to their matching tools with orchestration agentOptions', async t => {
   const { ctx, store, host } = await setup(t, {
     allowedRoutes: [
       { provider: 'bailian-tokenplan', model: 'wan2.7-image' },
@@ -268,7 +353,7 @@ test('validates explicit media models against task type, allowed routes, and too
     taskType: 'text',
     modelProvider: 'other',
     model: 'other-model',
-  }), /must inherit the lead chat model/)
+  }), /not an allowed subagent route/)
 })
 
 test('lists chat, allowed media models, and visible generation tools without leaking extra route fields', async t => {
@@ -284,6 +369,11 @@ test('lists chat, allowed media models, and visible generation tools without lea
   const lead = ctx.agents.get(project.lead.sessionId)
   const routes = host.listModelRoutes(lead)
   assert.deepEqual(routes.chat, { provider: 'fake', model: 'fake-model' })
+  assert.deepEqual(routes.allowedModels, [
+    { provider: 'bailian-tokenplan', model: 'wan2.7-image', taskTypes: ['image'] },
+    { provider: 'bailian-tokenplan', model: 'qwen-audio-3.0-tts-plus', taskTypes: ['audio'] },
+    { provider: 'bailian-tokenplan', model: 'qwen-audio-3.0-asr', taskTypes: ['text', 'code'] },
+  ])
   assert.deepEqual(routes.mediaModels.image, [{ provider: 'bailian-tokenplan', model: 'wan2.7-image' }])
   assert.deepEqual(routes.mediaModels.audio, [{ provider: 'bailian-tokenplan', model: 'qwen-audio-3.0-tts-plus' }])
   assert.deepEqual(routes.mediaModels.video, [])
@@ -341,6 +431,151 @@ test('persists and updates routing metadata through planning, updates, and reloa
   assert.equal(task.taskType, 'audio')
   assert.equal(task.modelRoute.toolName, 'audio_generate')
   assert.equal(task.modelRoute.model, 'qwen-audio-3.0-tts-plus')
+})
+
+test('writes team text/code defaults and explicit task overrides into member agentOptions', async t => {
+  const { ctx, store, host } = await setup(t, {
+    allowedRoutes: [
+      { provider: 'chat', model: 'text-model' },
+      { provider: 'chat', model: 'code-model' },
+      { provider: 'chat', model: 'override-model' },
+    ],
+  })
+  const team = await host.createCustomTeam({
+    name: 'Default models',
+    goal: 'Verify member model selection',
+    members: [{ id: 'router', source: 'manual', name: 'Router', persona: 'Route tasks carefully.' }],
+    modelDefaults: {
+      text: { provider: 'chat', model: 'text-model' },
+      code: { provider: 'chat', model: 'code-model' },
+    },
+  })
+  const created = await host.createProject({ name: 'Defaults', goal: 'Ship', directory: process.cwd(), teamId: team.team.id })
+  assert.deepEqual(created.project.modelDefaults.text, { provider: 'chat', model: 'text-model' })
+  assert.deepEqual(created.project.teamSnapshot.modelDefaults.code, { provider: 'chat', model: 'code-model' })
+  const started = await host.startLead(created.project.id)
+  const member = started.project.members.find(candidate => candidate.role !== 'lead')
+  const textTask = await host.createTask({
+    projectId: created.project.id,
+    title: 'Write notes',
+    taskType: 'text',
+    assigneeMemberId: member.id,
+  })
+  assert.equal(textTask.task.modelRoute.modelDefaultSource, 'team')
+  const textDispatch = await host.dispatchTask({ projectId: created.project.id, taskId: textTask.task.id, expectedRevision: textTask.task.revision })
+  assert.deepEqual(ctx.agentCalls.create.at(-1).agentOptions, { provider: 'chat', model: 'text-model' })
+  completeMemberAgent(ctx.agents.get(textDispatch.sessionId), JSON.stringify({ criteriaIds: [], evidence: 'text done' }))
+  await settle()
+
+  const codeTask = await host.createTask({
+    projectId: created.project.id,
+    title: 'Implement parser',
+    taskType: 'code',
+    assigneeMemberId: member.id,
+    modelProvider: 'chat',
+    model: 'override-model',
+  })
+  assert.equal(codeTask.task.modelRoute.modelDefaultSource, 'task')
+  const codeDispatch = await host.dispatchTask({ projectId: created.project.id, taskId: codeTask.task.id, expectedRevision: codeTask.task.revision })
+  assert.deepEqual(ctx.agentCalls.create.at(-1).agentOptions, { provider: 'chat', model: 'override-model' })
+  assert.equal(codeDispatch.task.modelRoute.modelDefaultSource, 'task')
+  const state = await store.read()
+  assert.deepEqual(Object.values(state.taskMeta).find(meta => meta.id === codeTask.task.id).modelRequest, {
+    provider: 'chat',
+    model: 'override-model',
+  })
+})
+
+test('re-resolves pending tasks with updated project defaults and uses media defaults for tools', async t => {
+  const { ctx, host } = await setup(t, {
+    allowedRoutes: [
+      { provider: 'chat', model: 'text-model' },
+      { provider: 'chat', model: 'updated-model' },
+      { provider: 'bailian-tokenplan', model: 'wan2.7-image' },
+      { provider: 'bailian-tokenplan', model: 'wan2.7-image-pro' },
+    ],
+  })
+  ctx.tools.register(generationTool('image_generate', 'image', ['wan2.7-image', 'wan2.7-image-pro']))
+  const created = await host.createProject({ name: 'Updated defaults', goal: 'Ship', directory: process.cwd() })
+  const started = await host.startLead(created.project.id)
+  await host.addMember({ projectId: created.project.id, name: 'Worker' })
+  const project = await host.getProject(created.project.id)
+  const member = project.members.find(candidate => candidate.role !== 'lead')
+  const pending = await host.createTask({ projectId: project.id, title: 'Pending text', taskType: 'text', assigneeMemberId: member.id })
+  await host.updateProject({
+    projectId: project.id,
+    modelDefaults: {
+      text: { provider: 'chat', model: 'updated-model' },
+      image: { provider: 'bailian-tokenplan', model: 'wan2.7-image-pro' },
+    },
+  })
+  const dispatched = await host.dispatchTask({ projectId: project.id, taskId: pending.task.id, expectedRevision: pending.task.revision })
+  assert.equal(dispatched.task.modelRoute.model, 'updated-model')
+  assert.deepEqual(ctx.agentCalls.create.at(-1).agentOptions, { provider: 'chat', model: 'updated-model' })
+  completeMemberAgent(ctx.agents.get(dispatched.sessionId), JSON.stringify({ criteriaIds: [], evidence: 'updated' }))
+  await settle()
+
+  const media = await host.createTask({ projectId: project.id, title: 'Product image', taskType: 'image', assigneeMemberId: member.id })
+  assert.equal(media.task.modelRoute.model, 'wan2.7-image-pro')
+  assert.equal(media.task.modelRoute.modelDefaultSource, 'team')
+  assert.deepEqual(media.task.modelRoute.orchestrationModel, { provider: 'chat', model: 'updated-model' })
+  const mediaDispatch = await host.dispatchTask({ projectId: project.id, taskId: media.task.id, expectedRevision: media.task.revision })
+  assert.deepEqual(ctx.agentCalls.create.at(-1).agentOptions, { provider: 'chat', model: 'updated-model' })
+  assert.match(ctx.agents.get(mediaDispatch.sessionId).followups.at(-1).content[0].text, /Generation model: wan2\.7-image-pro/)
+})
+
+test('blocks media dispatch when the generation tool is not visible in the member scope', async t => {
+  const { ctx, host } = await setup(t, {
+    allowedRoutes: [{ provider: 'bailian-tokenplan', model: 'wan2.7-image' }],
+  })
+  const { project } = await startedProject(host)
+  const lead = ctx.agents.get(project.lead.sessionId)
+  const tool = generationTool('image_generate', 'image', ['wan2.7-image'])
+  ctx.tools.register(tool)
+  const created = await host.createTask({ projectId: project.id, title: 'Scoped image', taskType: 'image' })
+  ctx.tools.getAll = scope => scope?.id === lead.id ? [tool] : []
+
+  await assert.rejects(
+    host.dispatchTask({ projectId: project.id, taskId: created.task.id, expectedRevision: created.task.revision }),
+    error => error.code === 'MODEL_ROUTE_UNAVAILABLE',
+  )
+  const state = await host.listState()
+  const task = taskFrom(state, project.id, created.task.id)
+  assert.equal(task.status, 'blocked')
+  assert.equal(task.reviewStatus, 'blocked')
+  assert.match(task.feedback, /No active image generation tool/)
+  assert.equal(ctx.agentTeams.listTasks(lead)[0].status, 'pending')
+  assert.equal(ctx.agentTeams.listTasks(lead)[0].ownerId, undefined)
+  assert.equal(ctx.agentCalls.create.length, 1)
+  assert.equal(ctx.agents.get(ctx.agentCalls.create[0].sessionId), undefined)
+})
+
+test('blocks media rework before followup when the member loses tool visibility', async t => {
+  const { ctx, host } = await setup(t, {
+    allowedRoutes: [{ provider: 'bailian-tokenplan', model: 'wan2.7-image' }],
+  })
+  const { project } = await startedProject(host)
+  const lead = ctx.agents.get(project.lead.sessionId)
+  const tool = generationTool('image_generate', 'image', ['wan2.7-image'])
+  ctx.tools.register(tool)
+  const created = await host.createTask({ projectId: project.id, title: 'Rework image', taskType: 'image' })
+  const dispatched = await host.dispatchTask({ projectId: project.id, taskId: created.task.id, expectedRevision: created.task.revision })
+  completeMemberAgent(ctx.agents.get(dispatched.sessionId), JSON.stringify({ criteriaIds: [], evidence: 'image done' }))
+  await settle()
+  ctx.tools.getAll = scope => scope?.id === lead.id ? [tool] : []
+
+  await host.reviewTask({
+    projectId: project.id,
+    taskId: created.task.id,
+    expectedRevision: dispatched.task.revision,
+    decision: 'return',
+    feedback: 'Revise the image',
+  })
+  const state = await host.listState()
+  const task = taskFrom(state, project.id, created.task.id)
+  assert.equal(task.status, 'blocked')
+  assert.equal(task.reviewStatus, 'blocked')
+  assert.equal(ctx.agents.get(dispatched.sessionId).followups.length, 1)
 })
 
 test('stores image and file attachment metadata as evidence when no text is returned', async t => {

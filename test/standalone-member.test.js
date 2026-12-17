@@ -4,8 +4,8 @@ import { TeamHost } from '../lib/host.js'
 import { MetadataStore } from '../lib/store.js'
 import { completeMemberAgent, FakeContext, settle } from './helpers/fake-runtime.js'
 
-async function setup(t) {
-  const ctx = new FakeContext()
+async function setup(t, options = {}) {
+  const ctx = new FakeContext(options)
   const store = await MetadataStore.open(ctx)
   const host = new TeamHost(ctx, store, { subagentProvider: 'spawn' })
   t.after(() => host.dispose())
@@ -172,6 +172,39 @@ test('resumes the original cold task session for rework', async t => {
     title: '【团队任务】Worker的Cold rework',
   })
   await finish(ctx, host, { sessionId: resumed.id }, created.task.acceptance, 'Cold rework done')
+})
+
+test('resumes cold rework with the re-resolved project default instead of the lead model', async t => {
+  const { ctx, host, project } = await setup(t, {
+    allowedRoutes: [{ provider: 'chat', model: 'team-default' }],
+  })
+  await host.updateProject({
+    projectId: project.id,
+    modelDefaults: { text: { provider: 'chat', model: 'team-default' } },
+  })
+  const created = await host.createTask({
+    projectId: project.id,
+    title: 'Cold default rework',
+    acceptance: ['Cold default rework verified'],
+  })
+  const dispatched = await host.dispatchTask({ projectId: project.id, taskId: created.task.id, expectedRevision: created.task.revision })
+  assert.deepEqual(ctx.agentCalls.create.at(-1).agentOptions, { provider: 'chat', model: 'team-default' })
+  await finish(ctx, host, dispatched, created.task.acceptance)
+  ctx.disposeAgent(ctx.agents.get(dispatched.sessionId))
+
+  await host.reviewTask({
+    projectId: project.id,
+    taskId: created.task.id,
+    expectedRevision: dispatched.task.revision,
+    decision: 'return',
+    feedback: 'Use the current team default for rework.',
+  })
+
+  assert.equal(ctx.agentCalls.resume.length, 1)
+  assert.deepEqual(ctx.agentCalls.resume[0].agentOptions, { provider: 'chat', model: 'team-default' })
+  const resumed = ctx.agents.get(dispatched.sessionId)
+  assert.match(resumed.followups[0].content[0].text, /Model route: text via chat/)
+  assert.match(resumed.followups[0].content[0].text, /Chat model: team-default/)
 })
 
 test('manual return immediately schedules rework in the standalone work session', async t => {

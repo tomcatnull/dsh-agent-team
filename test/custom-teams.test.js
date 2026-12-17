@@ -454,6 +454,67 @@ test('loads legacy snapshots with empty custom arrays and keeps storage version 
   assert.deepEqual(listed.customExperts, [])
 })
 
+test('persists team model defaults, copies them to projects, and rejects unavailable defaults', async t => {
+  const { host } = await setup(t, {
+    allowedRoutes: [
+      { provider: 'chat', model: 'text-model' },
+      { provider: 'bailian-tokenplan', model: 'wan2.7-image' },
+    ],
+  })
+  const created = await host.createCustomTeam({
+    name: '默认模型团队',
+    goal: '验证默认模型',
+    members: [{ id: 'manual', source: 'manual', name: '成员', persona: '认真验证默认模型。' }],
+  })
+  assert.deepEqual(created.team.modelDefaults, { text: null, code: null, image: null, audio: null, video: null })
+  const updated = await host.updateCustomTeam({
+    teamId: created.team.id,
+    expectedRevision: 1,
+    modelDefaults: { text: { provider: 'chat', model: 'text-model' } },
+  })
+  assert.deepEqual(updated.team.modelDefaults.text, { provider: 'chat', model: 'text-model' })
+  const project = await host.createProject({ name: 'Copy defaults', goal: 'Ship', directory: process.cwd(), teamId: created.team.id })
+  assert.deepEqual(project.project.modelDefaults.text, { provider: 'chat', model: 'text-model' })
+  assert.deepEqual(project.project.teamSnapshot.modelDefaults.text, { provider: 'chat', model: 'text-model' })
+  await assert.rejects(host.updateCustomTeam({
+    teamId: created.team.id,
+    expectedRevision: 2,
+    modelDefaults: { text: { provider: 'chat', model: 'missing' } },
+  }), /not an allowed subagent route/)
+  await assert.rejects(host.updateCustomTeam({
+    teamId: created.team.id,
+    expectedRevision: 2,
+    modelDefaults: { audio: { provider: 'bailian-tokenplan', model: 'wan2.7-image' } },
+  }), /not configured for audio tasks/)
+  await assert.rejects(host.updateProject({
+    projectId: project.project.id,
+    modelDefaults: { code: { provider: 'bailian-tokenplan', model: 'wan2.7-image' } },
+  }), /must be a non-media chat model/)
+})
+
+test('backfills modelDefaults on legacy custom teams, project snapshots, and projects', async t => {
+  const { ctx, host, store } = await setup(t)
+  const team = await host.createCustomTeam({
+    name: 'Legacy defaults',
+    goal: 'Migrate',
+    members: [{ id: 'manual', source: 'manual', name: '成员', persona: '认真验证默认模型。' }],
+  })
+  const project = await host.createProject({ name: 'Legacy project', goal: 'Migrate', directory: process.cwd(), teamId: team.team.id })
+  await store.mutate(draft => {
+    delete draft.customTeams[0].modelDefaults
+    delete draft.projects[0].modelDefaults
+    delete draft.projects[0].teamSnapshot.modelDefaults
+  })
+  await store.close()
+  const reopened = await MetadataStore.open(ctx)
+  const state = await reopened.read()
+  assert.deepEqual(state.customTeams[0].modelDefaults, { text: null, code: null, image: null, audio: null, video: null })
+  assert.deepEqual(state.projects[0].modelDefaults, { text: null, code: null, image: null, audio: null, video: null })
+  assert.deepEqual(state.projects[0].teamSnapshot.modelDefaults, { text: null, code: null, image: null, audio: null, video: null })
+  assert.equal(project.project.id, state.projects[0].id)
+  await reopened.close()
+})
+
 test('merges custom experts into expert views without replacing Agency rows', async t => {
   const { ctx, host } = await setup(t)
   installAgency(ctx, {
