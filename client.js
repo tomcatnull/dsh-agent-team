@@ -1882,14 +1882,16 @@ window.__ModuleLoader__.load({
 .at-activity-head{display:flex;flex-wrap:wrap;gap:6px 10px;color:var(--dsw-alias-label-secondary);font-size:11px}
 .at-activity-actor{color:var(--dsw-alias-label-primary);font-weight:600}
 .at-activity-message{margin-top:3px;white-space:pre-wrap}
-.at-dialog-backdrop{position:fixed;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center;padding:20px;background:color-mix(in srgb,var(--dsw-alias-bg-base) 76%,transparent);overflow-y:auto}
-.at-dialog{width:min(580px,100%);max-height:calc(100vh - 40px);overflow-y:auto;padding:22px;border:1px solid var(--dsw-alias-border-l2);border-radius:14px;background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);box-shadow:0 18px 60px color-mix(in srgb,var(--dsw-alias-bg-base) 45%,transparent);font:inherit}
+.at-dialog-backdrop,.at-drawer-backdrop,.at-migration-dialog-backdrop{background:transparent;backdrop-filter:none}
+.at-dialog,.at-drawer{box-sizing:border-box;overscroll-behavior:contain;background:var(--dsw-alias-bg-overlay,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary,var(--dsw-alias-label-secondary));border:1px solid var(--dsw-alias-border-l2,var(--dsw-alias-border-l1));box-shadow:0 0 0 1px color-mix(in srgb,var(--dsw-alias-label-primary,var(--dsw-alias-label-secondary)) 6%,transparent),0 16px 44px color-mix(in srgb,var(--dsw-alias-state-idle-primary,var(--dsw-alias-brand-primary)) 22%,transparent)}
+.at-dialog-backdrop{position:fixed;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center;padding:20px;overflow-y:auto}
+.at-dialog{width:min(580px,100%);max-height:calc(100vh - 40px);overflow-y:auto;padding:22px;border-radius:14px;font:inherit}
 .at-dialog-backdrop.at-expert-dialog-backdrop{padding:12px}
 .at-dialog.at-expert-dialog{width:min(760px,calc(100vw - 24px))}
 .at-dialog.at-import-dialog{width:min(880px,calc(100vw - 40px));max-height:85vh}
 .at-dialog.at-migration-dialog{width:min(760px,calc(100vw - 40px));max-height:90vh}
 .at-import-dialog-backdrop{padding:20px}
-.at-migration-dialog-backdrop{padding:20px;background:rgba(0,0,0,.62)}
+.at-migration-dialog-backdrop{padding:20px}
 .at-dialog button:focus-visible,.at-dialog input:focus-visible,.at-dialog select:focus-visible,.at-dialog textarea:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
 .at-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:18px}
 .at-dialog-title{margin:0;font-size:18px;font-weight:650}
@@ -1968,7 +1970,7 @@ window.__ModuleLoader__.load({
 .at-migration-blockers{padding:10px 12px;border:1px solid var(--dsw-alias-state-error-primary);border-radius:9px;color:var(--dsw-alias-state-error-primary);font-size:12px}
 .at-migration-blockers p{margin:0}
 .at-migration-blockers p+p{margin-top:4px}
-.at-migration-risk{display:grid;gap:8px;min-width:0;padding:12px;border:1px solid var(--dsw-alias-state-error-primary);border-radius:9px;background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-state-error-primary);font-size:12px;overflow-wrap:anywhere}
+.at-migration-risk{display:grid;gap:8px;min-width:0;padding:12px;border:1px solid var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary));border-radius:9px;background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,var(--dsw-alias-brand-primary)) 8%,var(--dsw-alias-bg-layer-1,var(--dsw-alias-bg-overlay)));color:var(--dsw-alias-label-primary,var(--dsw-alias-label-secondary));font-size:12px;overflow-wrap:anywhere}
 .at-migration-risk-title{margin:0;color:inherit;font-size:13px;font-weight:650}
 .at-migration-risk-list{display:grid;gap:6px;min-width:0;margin:0;padding-left:18px;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}
 .at-migration-risk-list li{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -1990,8 +1992,8 @@ window.__ModuleLoader__.load({
 .at-sidebar-team-action:hover{background:var(--dsw-alias-bg-layer-2)}
 .at-sidebar-team-action[aria-expanded="true"]{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}
 .at-sidebar-team-action-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.at-drawer-backdrop{position:fixed;inset:0;z-index:2100;background:color-mix(in srgb,var(--dsw-alias-bg-base) 62%,transparent)}
-.at-drawer{position:fixed;inset:0 auto 0 0;z-index:2101;display:flex;flex-direction:column;width:min(360px,calc(100vw - 24px));max-width:100vw;border-right:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);box-shadow:12px 0 40px color-mix(in srgb,var(--dsw-alias-bg-base) 32%,transparent);font:inherit;line-height:1.5;font-size:13px;animation:at-drawer-in .18s ease-out}
+.at-drawer-backdrop{position:fixed;inset:0;z-index:2100}
+.at-drawer{position:fixed;inset:0 auto 0 0;z-index:2101;display:flex;flex-direction:column;width:min(360px,calc(100vw - 24px));max-width:100vw;font:inherit;line-height:1.5;font-size:13px;animation:at-drawer-in .18s ease-out}
 .at-drawer-wide{width:min(760px,calc(100vw - 24px))}
 .at-drawer .at-dialog-backdrop{z-index:2200}
 .at-drawer-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-shrink:0;padding:14px 12px 12px 16px;border-bottom:1px solid var(--dsw-alias-border-l1)}
@@ -2010,6 +2012,7 @@ window.__ModuleLoader__.load({
 .at-drawer-project{overflow:hidden;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1)}
 .at-drawer-project-toggle{display:block;width:100%;min-height:44px;padding:11px 12px;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .at-drawer-project-toggle:hover{background:var(--dsw-alias-bg-layer-2)}
+.at-drawer-project-toggle[aria-expanded="true"]{background:color-mix(in srgb,var(--dsw-alias-brand-primary,var(--dsw-alias-state-idle-primary)) 7%,transparent);box-shadow:inset 3px 0 0 var(--dsw-alias-brand-primary,var(--dsw-alias-state-idle-primary))}
 .at-drawer-project-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
 .at-drawer-project-name{min-width:0;font-weight:650;overflow-wrap:anywhere}
 .at-drawer-project-chevron{flex-shrink:0;margin-top:2px;color:var(--dsw-alias-label-secondary);transition:transform .18s ease}
@@ -2211,6 +2214,11 @@ window.__ModuleLoader__.load({
 @media(max-width:680px){.at-detail-header{flex-direction:column}.at-detail-header .at-detail-actions{justify-content:flex-start}.at-project-summary{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:680px){.at-task-session{align-items:flex-start;flex-direction:column}.at-task-session .at-button{width:100%}}
 @media(max-width:680px){.at-report-head{align-items:flex-start;flex-direction:column}.at-manual-intervention>summary{padding:12px}.at-manual-intervention-body{padding:0 12px 12px}}
+@media(max-width:680px){
+  .at-dialog.at-import-dialog,.at-dialog.at-migration-dialog,.at-dialog.at-team-editor,.at-dialog.at-team-library-dialog,.at-dialog.at-team-preview{box-sizing:border-box;height:100vh;height:100dvh;max-height:100vh;max-height:100dvh;padding-top:calc(18px + env(safe-area-inset-top,0px));padding-bottom:calc(18px + env(safe-area-inset-bottom,0px))}
+  #at-team-drawer{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+  .at-dialog-head .at-icon-button,.at-drawer-header .at-icon-button{width:44px;height:44px;min-width:44px;min-height:44px}
+}
 `;
 
     function safeService(ctx, name) {
@@ -4408,7 +4416,7 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function Dialog({ title, closeLabel, onClose, busy, className = '', backdropClassName = '', focusKey, children }) {
+    function Dialog({ title, closeLabel, onClose, busy, className = '', backdropClassName = '', focusKey, describedBy, children }) {
       const panelRef = React.useRef(null);
       const titleId = React.useId();
       const closeRef = React.useRef(onClose);
@@ -4422,7 +4430,8 @@ window.__ModuleLoader__.load({
         const previous = document.activeElement;
         const panel = panelRef.current;
         const frame = window.requestAnimationFrame(() => {
-          const preferred = focusableElements(panel).find(element => element.getAttribute('data-autofocus') === 'true');
+          const preferred = panel && Array.from(panel.querySelectorAll('[data-autofocus="true"]'))
+            .find(element => !element.matches(':disabled') && !element.closest('[hidden],[aria-hidden="true"]') && element.getClientRects().length > 0);
           (preferred || focusableElements(panel)[0] || panel).focus();
         });
         const onKeyDown = event => {
@@ -4464,7 +4473,7 @@ window.__ModuleLoader__.load({
         onMouseDown: event => { if (event.target === event.currentTarget && !busy) onClose(); },
       }, h('section', {
         ref: panelRef, className: `at-dialog${className ? ` ${className}` : ''}`, role: 'dialog', 'aria-modal': true,
-        'aria-labelledby': titleId, tabIndex: -1,
+        'aria-labelledby': titleId, 'aria-describedby': describedBy, 'aria-busy': busy ? true : undefined, tabIndex: -1,
       },
         h('div', { className: 'at-dialog-head' },
           h('h2', { className: 'at-dialog-title', id: titleId }, title),
@@ -5359,8 +5368,9 @@ window.__ModuleLoader__.load({
     }
 
     function ConfirmDialog({ title, message, confirmLabel, cancelLabel, busy, onClose, onConfirm }) {
-      return h(Dialog, { title, closeLabel: cancelLabel, onClose, busy },
-        h('p', { className: 'at-confirm-copy' }, message),
+      const messageId = React.useId();
+      return h(Dialog, { title, closeLabel: cancelLabel, onClose, busy, describedBy: messageId },
+        h('p', { className: 'at-confirm-copy', id: messageId }, message),
         h('div', { className: 'at-form-actions' },
           h(Button, { onClick: onClose, disabled: busy }, cancelLabel),
           h(Button, { variant: 'danger', busy, onClick: onConfirm }, confirmLabel),
@@ -6633,7 +6643,7 @@ window.__ModuleLoader__.load({
       }
 
       return h(React.Fragment, null,
-        h('div', { className: 'at-drawer-backdrop', onMouseDown: event => { if (event.target === event.currentTarget) requestLeave('close'); } }),
+        h('div', { className: 'at-drawer-backdrop', 'aria-hidden': true, onMouseDown: event => { if (event.target === event.currentTarget) requestLeave('close'); } }),
         h('section', {
           ref: panelRef,
           id: 'at-team-drawer',
@@ -6641,6 +6651,7 @@ window.__ModuleLoader__.load({
           role: 'dialog',
           'aria-modal': true,
           'aria-labelledby': 'at-team-drawer-title',
+          'aria-busy': snapshot.refreshing || !snapshot.loaded ? true : undefined,
           tabIndex: -1,
         },
           h('header', { className: 'at-drawer-header' },
@@ -7594,6 +7605,7 @@ window.__ModuleLoader__.load({
 
     function ProjectMigrationDialog({ t, project, onClose, onMigrate, onRollback, onOpenProject, busy, workspaceService }) {
       const formId = React.useId();
+      const descriptionId = `${formId}-description`;
       const [directoryInput, setDirectoryInput] = React.useState('');
       const [inspection, setInspection] = React.useState(null);
       const [inspectionError, setInspectionError] = React.useState('');
@@ -7764,16 +7776,16 @@ window.__ModuleLoader__.load({
 
       let body;
       if (phase === 'running') {
-        body = h('div', { className: 'at-migration-progress', role: 'status', 'aria-live': 'polite' },
-          h('p', null, translate(t, 'migrationMigrating')),
+        body = h('div', { className: 'at-migration-progress', id: descriptionId, role: 'status', 'aria-live': 'polite' },
+          h('h3', { className: 'at-migration-result-title', tabIndex: -1, 'data-autofocus': 'true' }, translate(t, 'migrationMigrating')),
           h('div', { className: 'at-progress-indeterminate', role: 'progressbar', 'aria-label': translate(t, 'migrationMigrating') },
             h('div', { className: 'at-progress-bar' })),
           h('p', null, translate(t, 'migrationProgress')),
         );
       } else if (phase === 'success' && result) {
         const normalizedIds = result.normalizedTaskIds;
-        body = h('div', { className: 'at-migration-result', 'aria-live': 'polite' },
-          h('h3', { className: 'at-migration-result-title' }, translate(t, rollbackComplete ? 'migrationRolledBackTitle' : 'migrationSuccessTitle')),
+        body = h('div', { className: 'at-migration-result', id: descriptionId, 'aria-live': 'polite' },
+          h('h3', { className: 'at-migration-result-title', tabIndex: -1, 'data-autofocus': 'true' }, translate(t, rollbackComplete ? 'migrationRolledBackTitle' : 'migrationSuccessTitle')),
           rollbackComplete ? h('p', { className: 'at-hint' }, translate(t, 'migrationRolledBackMessage')) : null,
           h('dl', { className: 'at-migration-summary' },
             summaryRow(translate(t, 'migrationSourceProjectId'), String(result.sourceProjectId ?? project.id)),
@@ -7806,9 +7818,9 @@ window.__ModuleLoader__.load({
           ),
         );
       } else if (phase === 'confirm') {
-        body = h('div', { className: 'at-migration-form' },
+        body = h('div', { className: 'at-migration-form', id: descriptionId },
           h('section', { 'aria-labelledby': `${formId}-confirm-title` },
-            h('h3', { className: 'at-panel-title', id: `${formId}-confirm-title` }, translate(t, 'migrationConfirmTitle')),
+            h('h3', { className: 'at-panel-title', id: `${formId}-confirm-title`, tabIndex: -1, 'data-autofocus': 'true' }, translate(t, 'migrationConfirmTitle')),
             h('p', { className: 'at-hint' }, translate(t, 'migrationConfirmHint')),
             h('dl', { className: 'at-migration-summary', style: { marginTop: '12px' } },
               summaryRow(translate(t, 'migrationSourceDirectory'), project.directory || '—'),
@@ -7848,7 +7860,7 @@ window.__ModuleLoader__.load({
           ),
         );
       } else {
-        body = h('div', { className: 'at-migration-form' },
+        body = h('div', { className: 'at-migration-form', id: descriptionId },
           h('p', { className: 'at-hint' }, translate(t, 'migrationSubtitle')),
           h('div', { className: 'at-migration-source' },
             h('span', { className: 'at-meta-label' }, translate(t, 'migrationSourceDirectory')),
@@ -7900,7 +7912,7 @@ window.__ModuleLoader__.load({
       return h(React.Fragment, null,
         h(Dialog, {
           title: translate(t, 'migrationTitle'), closeLabel: translate(t, 'close'), onClose, busy: pending,
-          className: 'at-migration-dialog', backdropClassName: 'at-migration-dialog-backdrop', focusKey: phase,
+          className: 'at-migration-dialog', backdropClassName: 'at-migration-dialog-backdrop', focusKey: phase, describedBy: descriptionId,
         }, body),
         confirmingRollback ? h(ConfirmDialog, {
           title: translate(t, 'migrationRollbackConfirmTitle'),

@@ -34,19 +34,23 @@ function mobileStyleBlockContaining(token) {
 
 const migrationBackdropRules = [...clientSource.matchAll(/^[ \t]*\.at-migration-dialog-backdrop\s*\{([^}]*)\}/gm)]
 const genericBackdropRules = [...clientSource.matchAll(/^[ \t]*\.at-dialog-backdrop\s*\{([^}]*)\}/gm)]
+const transparentBackdropRules = [...clientSource.matchAll(/^[ \t]*\.at-dialog-backdrop,\.at-drawer-backdrop,\.at-migration-dialog-backdrop\s*\{([^}]*)\}/gm)]
 
 test('the migration backdrop has one dedicated CSS rule', () => {
   assert.equal(migrationBackdropRules.length, 1)
   assert.match(migrationBackdropRules[0][1], /(?:^|;)padding:20px(?:;|$)/)
 })
 
-test('the migration backdrop uses the dark rgba overlay without changing the generic dialog backdrop', () => {
-  assert.match(migrationBackdropRules[0][1], /(?:^|;)background:rgba\(0,0,0,\.62\)(?:;|$)/)
+test('the migration and generic dialog backdrops stay transparent', () => {
+  assert.equal(transparentBackdropRules.length, 1)
+  assert.match(transparentBackdropRules[0][1], /(?:^|;)background:transparent(?:;|$)/)
+  assert.match(transparentBackdropRules[0][1], /(?:^|;)backdrop-filter:none(?:;|$)/)
+  assert.doesNotMatch(migrationBackdropRules[0][1], /rgba\(|backdrop-filter/)
 
   assert.equal(genericBackdropRules.length, 1)
   assert.equal(
     genericBackdropRules[0][1],
-    'position:fixed;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center;padding:20px;background:color-mix(in srgb,var(--dsw-alias-bg-base) 76%,transparent);overflow-y:auto',
+    'position:fixed;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center;padding:20px;overflow-y:auto',
   )
 })
 

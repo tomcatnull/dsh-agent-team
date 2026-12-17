@@ -88,7 +88,8 @@ test('the confirmation risk area retains all five original migration limitations
 
   const riskStyle = clientSource.match(/^\.at-migration-risk\{[^}]+\}/m)?.[0]
   assert.ok(riskStyle, 'the migration risk area must have dedicated styles')
-  assert.match(riskStyle, /--dsw-alias-state-error-primary/)
+  assert.match(riskStyle, /--dsw-alias-state-warn-primary/)
+  assert.doesNotMatch(riskStyle, /--dsw-alias-state-error-primary/)
 })
 
 test('migration risk copy avoids internal task-state identifiers in both locales', () => {
