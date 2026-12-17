@@ -142,10 +142,11 @@
 ### 迁移结果
 
 - **源项目：** 状态变为 `paused`，`autoAdvance=false`，并写入 `directoryMigration.state='superseded'` 与 `migratedToProjectId`。源项目保留原目录、负责人 Session、原生任务和验收数据，仅供只读查看；所有项目写入口和自动推进都会拒绝或跳过它。
-- **副本项目：** 先以内部 `staging` 状态准备，成功后变为 `ready` 并出现在工作台。副本使用新项目 ID、新负责人 Session 和新成员 owner Session，`autoAdvance=false`；成员任务工作 Session 留空，后续派发时按现有机制新建。
+- **副本项目：** 先以内部 `staging` 状态准备，成功后变为 `ready` 并出现在工作台。副本使用新项目 ID 和新负责人 Session，`autoAdvance=false`；非 lead 成员的 `sessionId=null`，不携带 `teamOwnerSessionId`、`live` 或 `runtime`。成员 owner 改为首次派发该成员任务时惰性创建，成员任务工作 Session 也在派发时按现有机制新建。即使非 lead 成员数量超过 `maxActiveSubagents=9`，迁移本身也不会创建成员激活或触发容量上限。
 - **Workspace：** 目标目录已有且未被其他项目占用的 DSH Workspace 会复用；否则创建新的 Workspace 注册。源 Workspace 不受影响。
 - **团队与验收：** 团队关联、团队快照、成员身份与 persona、模型默认值、任务类型、优先级、模型路由、验收清单、证据、反馈和历史活动会保留。交付报告保存在迁移记录的 `sourceReport` 中；只有源项目所有原生任务都通过完成门禁时，报告才会作为副本的当前报告带入。
 - **原生任务：** 旧任务 ID 会映射到副本任务板中的新 ID，依赖关系按映射重放。`pending` 保持待办；`in_progress` 重置为 `pending`；`deleted` 不复制。`completed` 只有在原生已完成、验收项非空且全部完成、负责人审核 `approved`、并且所有依赖也通过同一门禁时才保留完成，其余重置为 `pending`。旧任务的工作 Session 不复制。
+- **Session 映射：** 迁移结果的 `sessionMap` 只包含副本中实际存在的 Session 映射；迁移完成时通常只有源负责人到副本负责人的映射。成员 owner 尚未创建，因此不会提前写入成员 Session 或 owner 的映射。
 
 ### 预检与错误
 
@@ -163,15 +164,20 @@
 | `PROJECT_ALREADY_MIGRATED` | 目标项目本身已经是目录迁移副本 |
 | `PROJECT_DIRECTORY_IMMUTABLE` | 项目已绑定 Workspace 或 Session，不能直接用 `updateProject(directory)` 改目录 |
 | `SESSION_CLONE_FAILED` / `WORKSPACE_ATTACH_FAILED` | 新 Session 或 Workspace 挂接失败，迁移会回滚 |
+| `MEMBER_OWNER_CAPACITY_EXCEEDED` | 首次派发时成员 owner 创建因 Subagent 激活容量不足而失败，返回 `409`；释放激活槽位后重试 |
+| `MEMBER_OWNER_CREATE_FAILED` | 首次派发时成员 owner 因其他激活错误创建失败，`causeCode` 保留原始错误码 |
 | `MIGRATION_ID_CONFLICT` / `MIGRATION_NOT_FOUND` | 迁移幂等 ID 或回滚目标不匹配 |
 | `MIGRATION_ALREADY_ACTIVATED` | 副本已启动或已写入，不能回滚 |
 
 重复提交相同 `migrationId` 和相同参数会复用同一次迁移结果；同 ID 不同参数返回 `MIGRATION_ID_CONFLICT`。迁移失败会尽量回滚项目、任务元数据和本次新建的 Workspace 注册。
 
+迁移界面会优先显示已知错误码对应的中文原因，并保留服务端消息、服务端详情、服务端警告和错误码。未知错误码会展示服务端消息，不再统一吞成通用错误；网络请求失败显示中文网络提示。HTTP 错误对象顶层和 `error` 中的警告会合并、去重后保留。
+
 ### 回滚与边界
 
 - 副本启动前可回滚。回滚恢复源项目状态并移除副本项目；只删除本次新建的 Workspace 注册，复用已有 Workspace 会保留。
-- 回滚不删除已经生成的 Session 日志，结果中会返回 `Migration created Session logs that were retained: ...` 警告；Workspace 注册删除失败也会作为警告返回，不会伪装成完全清理成功。
+- 回滚与失败清理会停止本次创建的负责人和成员 owner Session 活动：对 `record.sessionIds` 调用 `workspaceRegistry.archiveSession(sessionId, { stopActivity: true })`。Session 日志仍会保留，结果中返回 `Migration created Session logs that were retained: ...` 警告。
+- 如果 `archiveSession` 不可用或调用失败，会尽力对相关 Workspace 调用 `detachSession`，并返回归档/停止失败、脱离失败等警告；归档失败还会写入日志 warning。复用的 Workspace 始终保留，只有本次迁移新建的 Workspace 注册才会尝试删除；删除失败同样作为警告返回，不会伪装成完全清理成功。
 - 副本启动后状态变为 `active` / `directoryMigration.state='activated'`，此时拒绝回滚，返回 `MIGRATION_ALREADY_ACTIVATED`。
 - 只有实际成功的写操作才会激活副本；失败、未授权或启动失败的操作不会激活副本，仍保持 `ready` 与 `rollbackAvailable=true`。
 - `updateProject(directory)` 只对完全未启动、未绑定 Workspace 且没有任何负责人或成员 Session 的项目保留原行为；一旦绑定，应使用目录迁移创建副本。

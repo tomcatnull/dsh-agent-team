@@ -109,6 +109,7 @@ class FakeWorkspace {
     this.sessionIds = [...(row.sessionIds ?? [])]
     this.statusValue = row.status ?? 'ok'
     this.attachCalls = []
+    this.detachCalls = []
   }
 
   async status() {
@@ -122,6 +123,8 @@ class FakeWorkspace {
   }
 
   async detachSession(sessionId) {
+    this.detachCalls.push(sessionId)
+    if (this.detachError !== undefined) throw this.detachError
     this.sessionIds = this.sessionIds.filter(id => id !== sessionId)
   }
 }
@@ -131,6 +134,7 @@ class FakeWorkspaceRegistry {
     this.workspaces = rows.map(row => row instanceof FakeWorkspace ? row : new FakeWorkspace(row))
     this.options = options
     this.archivedSessionIds = [...(options.archivedSessionIds ?? [])]
+    this.archiveSessionCalls = []
     this.deletedWorkspaceIds = []
     this.calls = { list: 0, get: 0, resolveByPath: 0, create: 0, delete: 0 }
   }
@@ -180,6 +184,12 @@ class FakeWorkspaceRegistry {
     this.deletedWorkspaceIds.push(id)
     this.workspaces.splice(index, 1)
     return true
+  }
+
+  async archiveSession(sessionId, options) {
+    this.archiveSessionCalls.push({ sessionId, options })
+    if (this.options.archiveError !== undefined) throw this.options.archiveError
+    if (!this.archivedSessionIds.includes(sessionId)) this.archivedSessionIds.push(sessionId)
   }
 }
 
@@ -436,10 +446,11 @@ export function completeMemberAgent(agent, text = '', { reason = { kind: 'comple
 }
 
 class FakeSubagents {
-  constructor(ctx) {
+  constructor(ctx, { maxActiveSubagents = 9 } = {}) {
     this.ctx = ctx
     this.parents = new Map()
     this.activations = []
+    this.maxActiveSubagents = maxActiveSubagents
   }
 
   rootOf(agent) {
@@ -456,7 +467,18 @@ class FakeSubagents {
     return { self: this.rootOf(agent) === agent ? 'lead' : `member-${agent.id}` }
   }
 
+  capacityOf() {
+    return {
+      running: this.activations.filter(entry => !entry.activation.disposed).length,
+      limit: this.maxActiveSubagents,
+    }
+  }
+
   async startActivation(spec) {
+    const capacity = this.capacityOf(spec.parent)
+    if (capacity.running >= capacity.limit) {
+      throw fakeError('ACTIVATION_LIMIT_REACHED', `subagent activation capacity is exhausted (occupied ${capacity.running}/${capacity.limit})`)
+    }
     const childId = randomUUID()
     this.parents.set(childId, spec.parent.id)
     const child = createAgent(this.ctx, childId, spec.parent.model.current(), spec.cwd, {
@@ -500,6 +522,7 @@ export class FakeContext {
     llmModels,
     llmError,
     initialGlobal = null,
+    maxActiveSubagents = 9,
   } = {}) {
     this.backend = new FakeBackend({ writeDelayMs, initialGlobal })
     this.storage = { backend: new FakeBackendRegistry(this.backend) }
@@ -633,7 +656,7 @@ export class FakeContext {
         return structuredClone({ provider, id: model, name: candidate.name ?? model })
       },
     })
-    this.subagents = new FakeSubagents(this)
+    this.subagents = new FakeSubagents(this, { maxActiveSubagents })
     this.agentTeams = new FakeAgentTeams(this)
     this.sessionData = {
       open: async id => this.sessions.get(id) ?? { id, projection: { enabled: false, tasks: [] } },

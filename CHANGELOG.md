@@ -2,6 +2,20 @@
 
 本项目使用 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.6.2] - 2026-12-17
+
+### 修复
+
+- 修复成员数量超过 Subagent 激活上限时目录迁移失败的问题。根因是迁移期为所有非 lead 成员预创建 owner Session，触发共享激活容量限制；现在迁移只创建负责人 Session，成员 owner 改为首次派发时惰性创建。包含 14 个非 lead 成员（超过 `maxActiveSubagents=9`）的项目可以正常迁移，迁移期间不会启动成员激活。
+- 迁移副本的非 lead 成员不再携带旧 `sessionId`、`teamOwnerSessionId`、`live` 或 `runtime`；`sessionMap` 只记录副本中实际存在的 Session 映射，通常仅包含负责人，避免暴露尚未创建的成员 owner。
+- 迁移失败或回滚时，对本次创建的负责人和成员 owner Session 调用 `workspaceRegistry.archiveSession(sessionId, { stopActivity: true })`，同时保留 Session 日志并返回警告。归档能力不可用或归档失败时，会尽力从 Workspace 调用 `detachSession` 并记录警告；复用的 Workspace 不会被删除。
+- 成员 owner 创建失败返回稳定错误码：容量不足为 `409 MEMBER_OWNER_CAPACITY_EXCEEDED`，其他激活失败为 `MEMBER_OWNER_CREATE_FAILED`，并通过 `causeCode` 保留原始错误码。
+
+### 改进
+
+- 目录迁移风险文案中文化，不再向用户展示 `in_progress`、`completed`、`pending` 等内部状态标识。
+- 迁移错误展示保留中文原因，并追加服务端消息、服务端详情、服务端警告和错误码；未知错误不再被吞成 `error_general`，网络错误继续显示中文网络提示。HTTP 错误解析会合并并保留顶层与错误对象中的警告。
+
 ## [1.6.1] - 2026-12-17
 
 ### 修复

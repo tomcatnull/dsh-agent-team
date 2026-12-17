@@ -78,6 +78,34 @@ test('creates an attached standalone member session and returns only compact ide
   assert.equal(task.workSessionTitle, dispatched.task.workSessionTitle)
 })
 
+test('maps exhausted member-owner activation capacity to a stable conflict error', async t => {
+  const { ctx, host, project, member } = await setup(t, { maxActiveSubagents: 1 })
+  const first = await host.createTask({
+    projectId: project.id,
+    title: 'Occupies the only activation slot',
+    acceptance: ['First owner created'],
+    assigneeMemberId: member.id,
+  })
+  await host.dispatchTask({ projectId: project.id, taskId: first.task.id, expectedRevision: first.task.revision })
+  assert.deepEqual(ctx.subagents.capacityOf(ctx.agents.get(project.lead.sessionId)), { running: 1, limit: 1 })
+
+  const secondMember = await host.addMember({ projectId: project.id, name: 'Second worker', role: 'member' })
+  const second = await host.createTask({
+    projectId: project.id,
+    title: 'Cannot create another owner',
+    acceptance: ['Capacity error is explicit'],
+    assigneeMemberId: secondMember.member.id,
+  })
+  await assert.rejects(
+    host.dispatchTask({ projectId: project.id, taskId: second.task.id, expectedRevision: second.task.revision }),
+    error => error.code === 'MEMBER_OWNER_CAPACITY_EXCEEDED'
+      && error.status === 409
+      && error.details?.capacity?.running === 1
+      && error.details?.capacity?.limit === 1,
+  )
+  assert.equal(ctx.subagents.activations.length, 1)
+})
+
 test('creates a distinct standalone session per task and isolates different members', async t => {
   const { ctx, host, project, member } = await setup(t)
   const secondMember = await host.addMember({ projectId: project.id, name: 'Second worker', role: 'member' })

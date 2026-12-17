@@ -162,8 +162,10 @@ window.__ModuleLoader__.load({
       SESSION_CLONE_FAILED: 'migrationErrorSessionClone',
       WORKSPACE_ATTACH_FAILED: 'migrationErrorWorkspaceAttach',
       MIGRATION_ALREADY_ACTIVATED: 'migrationErrorRollbackUnavailable',
-      MIGRATION_ID_CONFLICT: 'migrationErrorInProgress',
-      MIGRATION_NOT_FOUND: 'error_not_found',
+      MIGRATION_ID_CONFLICT: 'migrationErrorIdConflict',
+      MIGRATION_NOT_FOUND: 'migrationErrorNotFound',
+      MIGRATION_STATE_LOST: 'migrationErrorStateLost',
+      MIGRATION_DEPENDENCY_CYCLE: 'migrationErrorDependencyCycle',
       STORAGE_STATE_INVALID: 'error_storage_state_invalid',
       STORE_CLOSED: 'error_store_closed',
       INTERNAL: 'error_general',
@@ -382,7 +384,7 @@ window.__ModuleLoader__.load({
       migrationConfirmNoFiles: '不会移动、删除或修改原目录中的文件；迁移只创建新的副本项目。',
       migrationConfirmProjects: '将创建新项目；旧项目会暂停并变为只读，不能启动、派发、审核或继续写入。',
       migrationConfirmTaskIds: '新项目的任务 ID 会变化；已删除任务不会复制。',
-      migrationConfirmTaskStates: 'in_progress 任务和尚未验收完成的 completed 任务会重置为 pending。',
+      migrationConfirmTaskStates: '进行中的任务和尚未验收完成的已完成任务，会重置为待处理。',
       migrationConfirmContext: '不继承对话上下文；保留项目、成员和任务元数据。',
       migrationConfirmAcknowledge: '我已了解上述影响，继续迁移',
       migrationStart: '开始迁移',
@@ -427,7 +429,14 @@ window.__ModuleLoader__.load({
       migrationErrorLocked: '项目迁移正在由其他操作处理，请稍后重试。',
       migrationErrorSessionClone: '复制项目会话失败，请稍后重试。',
       migrationErrorWorkspaceAttach: '副本项目接入 Workspace 失败，请稍后重试。',
+      migrationErrorIdConflict: '迁移标识冲突，请返回修改目录后重新开始迁移。',
+      migrationErrorNotFound: '未找到本次迁移记录，请刷新项目列表后重试。',
+      migrationErrorStateLost: '迁移准备状态已丢失，请刷新后重试；若问题持续，请检查项目存储状态。',
+      migrationErrorDependencyCycle: '已完成任务之间存在循环依赖，无法完成迁移。请先修复任务依赖后重试。',
       migrationErrorRollbackFailed: '撤销迁移失败，请刷新后重试。',
+      migrationErrorServerDetail: '服务端详情：{message}',
+      migrationErrorServerWarning: '服务端警告：{message}',
+      migrationErrorCode: '错误码：{code}',
       migrationResultNone: '无',
       createTaskTitle: '新建任务',
       addMemberTitle: '添加成员',
@@ -1090,7 +1099,7 @@ window.__ModuleLoader__.load({
       migrationConfirmNoFiles: 'No files in the original directory will be moved, deleted, or modified. Migration only creates a new project copy.',
       migrationConfirmProjects: 'A new project will be created. The original will be paused and read-only: no start, dispatch, review, or further writes.',
       migrationConfirmTaskIds: 'Task IDs will change in the new project. Deleted tasks will not be copied.',
-      migrationConfirmTaskStates: 'In-progress tasks and completed tasks that have not passed acceptance will be reset to pending.',
+      migrationConfirmTaskStates: '进行中的任务和尚未验收完成的已完成任务，会重置为待处理。',
       migrationConfirmContext: 'Conversation context is not inherited. Project, member, and task metadata is preserved.',
       migrationConfirmAcknowledge: 'I understand the impact above and want to continue migration',
       migrationStart: 'Start migration',
@@ -1135,7 +1144,14 @@ window.__ModuleLoader__.load({
       migrationErrorLocked: 'Another operation is handling this project migration. Please retry shortly.',
       migrationErrorSessionClone: 'The project session could not be cloned. Please retry shortly.',
       migrationErrorWorkspaceAttach: 'The project copy could not be attached to a Workspace. Please retry shortly.',
+      migrationErrorIdConflict: 'The migration identifier conflicts with an existing request. Return to the directory step and start again.',
+      migrationErrorNotFound: 'The migration record could not be found. Refresh the project list and retry.',
+      migrationErrorStateLost: 'The migration preparation state was lost. Refresh and retry; if the problem persists, check the project storage state.',
+      migrationErrorDependencyCycle: 'Completed tasks contain a dependency cycle. Fix the task dependencies before retrying the migration.',
       migrationErrorRollbackFailed: 'The migration could not be rolled back. Refresh and retry.',
+      migrationErrorServerDetail: 'Server detail: {message}',
+      migrationErrorServerWarning: 'Server warning: {message}',
+      migrationErrorCode: 'Error code: {code}',
       migrationResultNone: 'None',
       createTaskTitle: 'New task',
       addMemberTitle: 'Add member',
@@ -1881,7 +1897,7 @@ window.__ModuleLoader__.load({
 .at-icon-button:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
 .at-close-button{width:44px;height:44px;min-width:44px;min-height:44px}
 .at-close-button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
-.at-dialog-error{margin:0 0 14px;padding:10px 12px;border:1px solid var(--dsw-alias-state-error-primary);border-radius:8px;color:var(--dsw-alias-state-error-primary);overflow-wrap:anywhere}
+.at-dialog-error{margin:0 0 14px;padding:10px 12px;border:1px solid var(--dsw-alias-state-error-primary);border-radius:8px;color:var(--dsw-alias-state-error-primary);white-space:pre-wrap;overflow-wrap:anywhere}
 .at-dialog-footer{position:sticky;bottom:-22px;z-index:4;margin-top:18px;padding:14px 0 4px;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-overlay)}
 .at-dialog-footer .at-form-actions{margin-top:10px;padding-top:0;border-top:0}
 .at-form-error{position:sticky;bottom:88px;z-index:5;margin:0 0 10px;padding:11px 12px;background:var(--dsw-alias-bg-overlay);box-shadow:0 6px 18px color-mix(in srgb,var(--dsw-alias-bg-base) 18%,transparent);scroll-margin-bottom:96px}
@@ -2274,6 +2290,56 @@ window.__ModuleLoader__.load({
       return translate(t, 'error_general');
     }
 
+    function migrationServerMessages(error) {
+      const detail = error && typeof error.detail === 'object' ? error.detail : null;
+      const messages = [];
+      for (const value of [error && error.serverMessage, error && error.serverDetail, detail && detail.message]) {
+        if (typeof value !== 'string') continue;
+        const message = value.trim();
+        if (message && !messages.includes(message)) messages.push(message);
+      }
+      return messages;
+    }
+
+    function migrationServerWarnings(error) {
+      const warnings = [];
+      const values = error && Array.isArray(error.serverWarnings) ? error.serverWarnings : [];
+      for (const value of values) {
+        if (typeof value !== 'string') continue;
+        const warning = value.trim();
+        if (warning && !warnings.includes(warning)) warnings.push(warning);
+      }
+      return warnings;
+    }
+
+    function localizeMigrationError(error, t) {
+      const code = error && typeof error.code === 'string' ? error.code.trim() : '';
+      const key = ERROR_CODE_KEYS[code] || (code === 'INVALID_RESPONSE' ? 'error_invalid' : '');
+      const serverMessages = migrationServerMessages(error);
+      const serverWarnings = migrationServerWarnings(error);
+      let message;
+      if (code === 'NETWORK_ERROR') {
+        message = translate(t, 'error_network');
+      } else if (key && !(key === 'error_general' && serverMessages.length)) {
+        message = translate(t, key);
+      } else if (code === 'HTTP_ERROR') {
+        message = translate(t, 'error_http', { status: error && error.status ? error.status : '?' });
+      } else if (serverMessages.length) {
+        message = serverMessages[0];
+      } else {
+        message = translate(t, 'error_general');
+      }
+      const parts = [message];
+      for (const detail of serverMessages) {
+        if (detail !== message) parts.push(translate(t, 'migrationErrorServerDetail', { message: detail }));
+      }
+      for (const warning of serverWarnings) {
+        parts.push(translate(t, 'migrationErrorServerWarning', { message: warning }));
+      }
+      if (code) parts.push(translate(t, 'migrationErrorCode', { code }));
+      return parts.join('\n');
+    }
+
     function expertImportErrorMessage(expertImport, t) {
       if (!expertImport || (!expertImport.error && !expertImport.errorCode)) return '';
       const code = typeof expertImport.errorCode === 'string' ? expertImport.errorCode : '';
@@ -2288,7 +2354,27 @@ window.__ModuleLoader__.load({
       const key = ERROR_CODE_KEYS[code] || (code === 'INVALID_RESPONSE' ? 'error_invalid' : 'error_general');
       const error = new Error(translate(t, key));
       error.code = code;
-      error.serverMessage = detail && typeof detail.message === 'string' ? detail.message.trim() : '';
+      const nestedDetail = detail && typeof detail.detail === 'object' ? detail.detail : null;
+      const serverMessage = [
+        detail && typeof detail.message === 'string' ? detail.message.trim() : '',
+        detail && typeof detail.serverMessage === 'string' ? detail.serverMessage.trim() : '',
+      ].find(value => value) || '';
+      const serverDetail = [
+        detail && typeof detail.serverDetail === 'string' ? detail.serverDetail.trim() : '',
+        nestedDetail && typeof nestedDetail.message === 'string' ? nestedDetail.message.trim() : '',
+      ].find(value => value) || '';
+      error.serverMessage = serverMessage;
+      error.serverDetail = serverDetail;
+      const serverWarnings = [];
+      for (const warnings of [body && body.warnings, detail && detail.warnings]) {
+        if (!Array.isArray(warnings)) continue;
+        for (const value of warnings) {
+          if (typeof value !== 'string') continue;
+          const warning = value.trim();
+          if (warning && !serverWarnings.includes(warning)) serverWarnings.push(warning);
+        }
+      }
+      error.serverWarnings = serverWarnings;
       return error;
     }
 
@@ -7559,7 +7645,7 @@ window.__ModuleLoader__.load({
           setInspection(normalized);
           if (normalized.canonicalPath) setDirectoryInput(normalized.canonicalPath);
         } catch (inspectError) {
-          if (mountedRef.current) setInspectionError(localizeError(inspectError, t));
+          if (mountedRef.current) setInspectionError(localizeMigrationError(inspectError, t));
         } finally {
           if (mountedRef.current) setInspecting(false);
         }
@@ -7631,7 +7717,7 @@ window.__ModuleLoader__.load({
           setPhase('success');
         } catch (migrationError) {
           if (mountedRef.current) {
-            setActionError(localizeError(migrationError, t));
+            setActionError(localizeMigrationError(migrationError, t));
             setPhase('confirm');
           }
         } finally {
@@ -7658,7 +7744,7 @@ window.__ModuleLoader__.load({
           setConfirmingRollback(false);
         } catch (rollbackError) {
           if (mountedRef.current) {
-            setActionError(localizeError(rollbackError, t));
+            setActionError(localizeMigrationError(rollbackError, t));
             setConfirmingRollback(false);
           }
         } finally {
@@ -9248,7 +9334,10 @@ window.__ModuleLoader__.load({
           if (mountedRef.current && successKey) setNotice({ tone: 'success', message: translate(actionT, successKey) });
           return result;
         } catch (actionError) {
-          if (mountedRef.current) setNotice({ tone: 'error', message: localizeError(actionError, actionT) });
+          const message = action === 'migrateProjectDirectory' || action === 'rollbackProjectMigration'
+            ? localizeMigrationError(actionError, actionT)
+            : localizeError(actionError, actionT);
+          if (mountedRef.current) setNotice({ tone: 'error', message });
           throw actionError;
         } finally {
           busyRef.current = false;

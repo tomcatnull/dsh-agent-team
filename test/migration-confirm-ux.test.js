@@ -6,7 +6,13 @@ import vm from 'node:vm'
 const clientSource = await readFile(new URL('../client.js', import.meta.url), 'utf8')
 
 function extractTopLevelFunction(name) {
-  const match = clientSource.match(new RegExp(`^    function ${name}\\([\\s\\S]*?^    \\}`, 'm'))
+  const match = clientSource.match(new RegExp(`^    (?:async )?function ${name}\\([\\s\\S]*?^    \\}`, 'm'))
+  assert.ok(match, `client.js must define ${name}`)
+  return match[0]
+}
+
+function extractTopLevelConst(name) {
+  const match = clientSource.match(new RegExp(`^    const ${name} = Object\\.freeze\\(\\{[\\s\\S]*?^    \\}\\);`, 'm'))
   assert.ok(match, `client.js must define ${name}`)
   return match[0]
 }
@@ -36,6 +42,19 @@ function loadLocales() {
   const context = {}
   vm.runInNewContext(`${declarations.join('\n')}\nthis.zhCN = zhCN; this.en = en;`, context)
   return { zhCN: context.zhCN, en: context.en }
+}
+
+function loadMigrationErrorFunctions() {
+  const { zhCN } = loadLocales()
+  const declarations = [
+    extractTopLevelConst('ERROR_CODE_KEYS'),
+    'const zhCN = __zhCN;',
+    ...['translate', 'migrationServerMessages', 'migrationServerWarnings', 'localizeMigrationError', 'errorFromBody', 'parseResponse']
+      .map(name => extractTopLevelFunction(name)),
+  ]
+  const context = { __zhCN: zhCN }
+  vm.runInNewContext(`${declarations.join('\n')}\nthis.localizeMigrationError = localizeMigrationError; this.parseResponse = parseResponse;`, context)
+  return { zhCN, localizeMigrationError: context.localizeMigrationError, parseResponse: context.parseResponse }
 }
 
 test('migration confirmation uses one boolean acknowledgement instead of per-item checkboxes', () => {
@@ -70,6 +89,85 @@ test('the confirmation risk area retains all five original migration limitations
   const riskStyle = clientSource.match(/^\.at-migration-risk\{[^}]+\}/m)?.[0]
   assert.ok(riskStyle, 'the migration risk area must have dedicated styles')
   assert.match(riskStyle, /--dsw-alias-state-error-primary/)
+})
+
+test('migration risk copy avoids internal task-state identifiers in both locales', () => {
+  const { zhCN, en } = loadLocales()
+  for (const [name, locale] of Object.entries({ zhCN, en })) {
+    for (const key of [
+      'migrationConfirmNoFiles',
+      'migrationConfirmProjects',
+      'migrationConfirmTaskIds',
+      'migrationConfirmTaskStates',
+      'migrationConfirmContext',
+    ]) {
+      assert.equal(typeof locale[key], 'string', `${name} must define ${key}`)
+      assert.doesNotMatch(locale[key], /in_progress|completed|pending/i, `${name}.${key} must use user-facing copy`)
+    }
+  }
+})
+
+test('localizeMigrationError shows known Chinese reasons, server details, warnings, and error codes', () => {
+  const { zhCN, localizeMigrationError } = loadMigrationErrorFunctions()
+  const message = localizeMigrationError({
+    code: 'SESSION_CLONE_FAILED',
+    serverMessage: '服务端消息',
+    serverDetail: '服务端详情',
+    serverWarnings: ['迁移会话日志已保留', '服务端消息'],
+  }, key => key)
+  const lines = message.split('\n')
+  assert.equal(lines[0], zhCN.migrationErrorSessionClone)
+  assert.ok(lines.includes(zhCN.migrationErrorServerDetail.replace('{message}', '服务端消息')))
+  assert.ok(lines.includes(zhCN.migrationErrorServerDetail.replace('{message}', '服务端详情')))
+  assert.equal(lines.filter(line => line === zhCN.migrationErrorServerWarning.replace('{message}', '迁移会话日志已保留')).length, 1)
+  assert.equal(lines.at(-1), zhCN.migrationErrorCode.replace('{code}', 'SESSION_CLONE_FAILED'))
+})
+
+test('localizeMigrationError preserves unknown server messages instead of hiding them as a generic error', () => {
+  const { zhCN, localizeMigrationError } = loadMigrationErrorFunctions()
+  const message = localizeMigrationError({
+    code: 'FUTURE_MIGRATION_ERROR',
+    serverMessage: '服务端返回了新的失败原因',
+    serverWarnings: ['仍有会话活动'],
+  }, key => key)
+  assert.equal(message.split('\n')[0], '服务端返回了新的失败原因')
+  assert.match(message, /服务端警告：仍有会话活动/)
+  assert.match(message, /错误码：FUTURE_MIGRATION_ERROR/)
+  assert.doesNotMatch(message, new RegExp(zhCN.error_general))
+})
+
+test('localizeMigrationError uses the Chinese network-error message and retains the code', () => {
+  const { zhCN, localizeMigrationError } = loadMigrationErrorFunctions()
+  const message = localizeMigrationError({ code: 'NETWORK_ERROR', message: 'Failed to fetch' }, key => key)
+  assert.deepEqual(message.split('\n'), [
+    zhCN.error_network,
+    zhCN.migrationErrorCode.replace('{code}', 'NETWORK_ERROR'),
+  ])
+})
+
+test('parseResponse preserves and deduplicates server warnings from error responses', async () => {
+  const { parseResponse } = loadMigrationErrorFunctions()
+  const response = {
+    ok: false,
+    status: 500,
+    json: async () => ({
+      ok: false,
+      warnings: ['顶层警告', '重复警告'],
+      error: {
+        code: 'MIGRATION_STATE_LOST',
+        message: '服务端消息',
+        detail: { message: '嵌套详情' },
+        warnings: ['嵌套警告', '重复警告'],
+      },
+    }),
+  }
+  await assert.rejects(parseResponse(response, key => key), error => {
+    assert.equal(error.code, 'MIGRATION_STATE_LOST')
+    assert.equal(error.serverMessage, '服务端消息')
+    assert.equal(error.serverDetail, '嵌套详情')
+    assert.deepEqual([...error.serverWarnings], ['顶层警告', '重复警告', '嵌套警告'])
+    return true
+  })
 })
 
 test('the acknowledgement label is non-empty in both Chinese and English locales', () => {

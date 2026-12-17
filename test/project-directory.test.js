@@ -272,6 +272,14 @@ async function migrationFixture(t, { withTasks = false, withMembers = false, tar
   }
 }
 
+async function createFirstMemberOwner(host, ctx, result) {
+  const lead = ctx.agents.get(result.project.lead.sessionId)
+  const member = result.project.members.find(candidate => candidate.role !== 'lead')
+  assert.ok(lead)
+  assert.ok(member)
+  return host.ensureMemberOwner(result.project, member, lead, new AbortController().signal)
+}
+
 async function crashAfterStaging(t, fixture) {
   const { host, ctx, store, source, request } = fixture
   const result = await host.migrateProjectDirectory(request)
@@ -503,17 +511,18 @@ test('successfully migrates project, workspace, sessions, native tasks, acceptan
       assert.notEqual(targetMember.sessionId, sourceMember.sessionId)
     } else {
       assert.equal(targetMember.sessionId, null)
-      assert.equal(typeof targetMember.teamOwnerSessionId, 'string')
-      assert.notEqual(targetMember.teamOwnerSessionId, sourceMember.teamOwnerSessionId)
-      assert.ok(ctx.sessions.has(targetMember.teamOwnerSessionId))
+      assert.equal(Object.hasOwn(targetMember, 'teamOwnerSessionId'), false)
+      assert.equal(Object.hasOwn(targetMember, 'live'), false)
+      assert.equal(Object.hasOwn(targetMember, 'runtime'), false)
       assert.ok(ctx.sessions.has(sourceMember.sessionId))
-      assert.equal(result.sessionMap[sourceMember.sessionId], targetMember.teamOwnerSessionId)
-      assert.equal(result.sessionMap[sourceMember.teamOwnerSessionId], targetMember.teamOwnerSessionId)
+      assert.equal(Object.hasOwn(result.sessionMap, sourceMember.sessionId), false)
+      assert.equal(Object.hasOwn(result.sessionMap, sourceMember.teamOwnerSessionId), false)
     }
   }
   assert.notEqual(targetAfter.lead.sessionId, sourceAfter.lead.sessionId)
   assert.equal(result.workspaceId, targetAfter.importSource.workspaceId)
-  assert.equal(result.sessionMap[sourceAfter.lead.sessionId], targetAfter.lead.sessionId)
+  assert.deepEqual(result.sessionMap, { [sourceAfter.lead.sessionId]: targetAfter.lead.sessionId })
+  assert.equal(ctx.subagents.activations.length, 0)
   assert.equal(ctx.agents.get(targetAfter.lead.sessionId).session.header.cwd, canonicalTarget)
   assert.equal(ctx.agents.get(targetAfter.lead.sessionId).session.events.some(event => event.type === 'user/message'), false)
   assert.deepEqual(sourceLead.session.events, sourceEvents)
@@ -566,6 +575,66 @@ test('successfully migrates project, workspace, sessions, native tasks, acceptan
   assert.equal((await host.getProject(targetAfter.id)).status, 'ready')
   assert.equal((await host.getProject(sourceAfter.id)).status, 'paused')
   assert.equal((await host.listState()).projects.length, 2)
+})
+
+test('migrates more non-lead members than the subagent capacity and creates an owner only on first dispatch', async t => {
+  const { host, ctx, store, source, request } = await migrationFixture(t)
+  const members = []
+  for (let index = 0; index < 14; index += 1) {
+    const added = await host.addMember({
+      projectId: source.project.id,
+      name: `Migrated member ${index + 1}`,
+      role: 'member',
+    })
+    members.push(added.member)
+  }
+  assert.equal(ctx.subagents.capacityOf(ctx.agents.get(source.leadId)).limit, 9)
+  const originalStartActivation = ctx.subagents.startActivation.bind(ctx.subagents)
+  let startActivationCalls = 0
+  ctx.subagents.startActivation = (...args) => {
+    startActivationCalls += 1
+    return originalStartActivation(...args)
+  }
+
+  const result = await host.migrateProjectDirectory(request)
+  assert.equal(result.status, 'ready')
+  assert.equal(startActivationCalls, 0)
+  assert.equal(ctx.subagents.activations.length, 0)
+  assert.deepEqual(result.sessionMap, { [source.leadId]: result.project.lead.sessionId })
+  const migratedState = await store.read()
+  const storedTarget = migratedState.projects.find(project => project.id === result.targetProjectId)
+  const targetMembers = storedTarget.members.filter(member => member.role !== 'lead')
+  assert.equal(targetMembers.length, 14)
+  for (const member of targetMembers) {
+    assert.equal(member.sessionId, null)
+    assert.equal(Object.hasOwn(member, 'teamOwnerSessionId'), false)
+    assert.equal(Object.hasOwn(member, 'live'), false)
+    assert.equal(Object.hasOwn(member, 'runtime'), false)
+  }
+
+  const started = await host.startLead(result.targetProjectId)
+  assert.equal(ctx.subagents.activations.length, 0)
+  const created = await host.createTask({
+    projectId: result.targetProjectId,
+    title: 'First dispatch after migration',
+    acceptance: ['The assigned member is preserved'],
+    assigneeMemberId: members[0].id,
+  })
+  const dispatched = await host.dispatchTask({
+    projectId: result.targetProjectId,
+    taskId: created.task.id,
+    expectedRevision: created.task.revision,
+  }, ctx.agents.get(started.lead.sessionId))
+
+  assert.equal(ctx.subagents.activations.length, 1)
+  assert.equal(startActivationCalls, 1)
+  assert.deepEqual(ctx.subagents.capacityOf(ctx.agents.get(started.lead.sessionId)), { running: 1, limit: 9 })
+  assert.equal(dispatched.task.assigneeMemberId, members[0].id)
+  assert.equal(dispatched.teamOwnerSessionId, ctx.subagents.activations[0].activation.childId)
+  const targetAfter = await host.getProject(result.targetProjectId)
+  const assignedMember = targetAfter.members.find(member => member.id === members[0].id)
+  assert.equal(assignedMember.teamOwnerSessionId, dispatched.teamOwnerSessionId)
+  assert.equal(targetAfter.members.filter(member => member.role !== 'lead' && typeof member.teamOwnerSessionId === 'string').length, 1)
 })
 
 test('carries a completed report as current only when every native task passes the completion gate', async t => {
@@ -717,15 +786,39 @@ test('rolls back native task replay failures while retaining and reporting new s
   assert.equal(registry.deletedWorkspaceIds.length, 1)
 })
 
-test('rolls back member activation failures without deleting a reused target workspace', async t => {
+test('defers member activation until dispatch and preserves a reused target workspace when owner creation fails', async t => {
   const { host, ctx, store, request } = await migrationFixture(t, { withMembers: true, targetWorkspace: true })
   const registry = ctx.get('workspaceRegistry')
-  ctx.subagents.startActivation = async () => { throw fakeError('ACTIVATION_FAILED', 'injected activation failure') }
+  let activationCalls = 0
+  ctx.subagents.startActivation = async () => {
+    activationCalls += 1
+    throw fakeError('ACTIVATION_FAILED', 'injected activation failure')
+  }
 
-  await assert.rejects(host.migrateProjectDirectory(request), error => error.code === 'ACTIVATION_FAILED')
+  const result = await host.migrateProjectDirectory(request)
+  assert.equal(result.status, 'ready')
+  assert.equal(activationCalls, 0)
+  const started = await host.startLead(result.targetProjectId)
+  const member = result.project.members.find(candidate => candidate.role !== 'lead')
+  const created = await host.createTask({
+    projectId: result.targetProjectId,
+    title: 'Dispatch after lazy migration',
+    acceptance: ['Owner creation failure is reported'],
+    assigneeMemberId: member.id,
+  })
+  await assert.rejects(
+    host.dispatchTask({
+      projectId: result.targetProjectId,
+      taskId: created.task.id,
+      expectedRevision: created.task.revision,
+    }, ctx.agents.get(started.lead.sessionId)),
+    error => error.code === 'MEMBER_OWNER_CREATE_FAILED'
+      && error.details?.causeCode === 'ACTIVATION_FAILED',
+  )
+  assert.equal(activationCalls, 1)
   const state = await store.read()
-  assert.equal(state.projects.length, 1)
-  assert.equal(state.projects[0].status, 'active')
+  assert.equal(state.projects.length, 2)
+  assert.equal(state.projects.find(project => project.id === result.targetProjectId).status, 'active')
   assert.ok(registry.get('ws-target-existing'))
   assert.equal(registry.calls.delete, 0)
 })
@@ -747,10 +840,11 @@ test('rolls back an unstarted migration, restores the source, and retains sessio
   const registry = ctx.get('workspaceRegistry')
   const sourceWorkspaceId = source.project.importSource.workspaceId
   const result = await host.migrateProjectDirectory(request)
+  const owner = await createFirstMemberOwner(host, ctx, result)
   const targetSessionIds = [
     result.project.lead.sessionId,
-    ...result.project.members.filter(member => member.role !== 'lead').map(member => member.teamOwnerSessionId),
-  ].filter(Boolean)
+    owner.sessionId,
+  ]
 
   const rolledBack = await host.rollbackProjectMigration({ projectId: result.targetProjectId, migrationId: MIGRATION_ID })
   assert.equal(rolledBack.status, 'rolled-back')
@@ -760,6 +854,11 @@ test('rolls back an unstarted migration, restores the source, and retains sessio
   assert.equal(rolledBack.source.status, 'active')
   assert.equal(rolledBack.source.autoAdvance, true)
   assert.ok(rolledBack.warnings.some(warning => warning.startsWith('Migration created Session logs that were retained: ')))
+  assert.ok(rolledBack.warnings.some(warning => warning.includes(result.project.lead.sessionId) && warning.includes(owner.sessionId)))
+  assert.deepEqual(registry.archiveSessionCalls, targetSessionIds.map(sessionId => ({
+    sessionId,
+    options: { stopActivity: true },
+  })))
 
   const state = await store.read()
   assert.equal(state.projects.length, 1)
@@ -774,6 +873,56 @@ test('rolls back an unstarted migration, restores the source, and retains sessio
   assert.ok(registry.get(sourceWorkspaceId))
   assert.equal(registry.get(result.project.importSource.workspaceId), undefined)
   for (const sessionId of targetSessionIds) assert.ok(ctx.sessions.has(sessionId))
+})
+
+test('rollback detaches retained sessions when session archival is unavailable without deleting a reused workspace', async t => {
+  const { host, ctx, source, request } = await migrationFixture(t, { withMembers: true, targetWorkspace: true })
+  const registry = ctx.get('workspaceRegistry')
+  const result = await host.migrateProjectDirectory(request)
+  const owner = await createFirstMemberOwner(host, ctx, result)
+  registry.archiveSession = undefined
+
+  const rolledBack = await host.rollbackProjectMigration({ projectId: result.targetProjectId, migrationId: MIGRATION_ID })
+  assert.equal(rolledBack.rolledBack, true)
+  assert.ok(rolledBack.warnings.some(warning => warning.includes('archiveSession is unavailable')))
+  assert.ok(rolledBack.warnings.some(warning => warning.startsWith('Migration created Session logs that were retained: ')
+    && warning.includes(result.project.lead.sessionId) && warning.includes(owner.sessionId)))
+  assert.ok(rolledBack.warnings.some(warning => warning.includes('were detached from workspaces')))
+  assert.equal(registry.calls.delete, 0)
+  const reused = registry.get('ws-target-existing')
+  assert.ok(reused)
+  assert.ok(reused.detachCalls.includes(result.project.lead.sessionId))
+  assert.equal(reused.sessionIds.includes(result.project.lead.sessionId), false)
+  assert.ok(ctx.sessions.has(result.project.lead.sessionId))
+  assert.ok(ctx.sessions.has(owner.sessionId))
+  assert.equal((await host.getProject(source.project.id)).status, 'active')
+})
+
+test('rollback detaches retained sessions and logs a warning when session archival fails', async t => {
+  const { host, ctx, request } = await migrationFixture(t, { withMembers: true, targetWorkspace: true })
+  const registry = ctx.get('workspaceRegistry')
+  const result = await host.migrateProjectDirectory(request)
+  const owner = await createFirstMemberOwner(host, ctx, result)
+  const warnings = []
+  ctx.logger.warn = message => warnings.push(message)
+  registry.options.archiveError = fakeError('ARCHIVE_FAILED', 'injected archive failure')
+
+  const rolledBack = await host.rollbackProjectMigration({ projectId: result.targetProjectId, migrationId: MIGRATION_ID })
+  assert.equal(rolledBack.rolledBack, true)
+  assert.deepEqual(registry.archiveSessionCalls, [result.project.lead.sessionId, owner.sessionId].map(sessionId => ({
+    sessionId,
+    options: { stopActivity: true },
+  })))
+  assert.ok(rolledBack.warnings.some(warning => warning.includes('could not be archived or stopped and may still be active')))
+  assert.ok(rolledBack.warnings.some(warning => warning.includes('were detached from workspaces')))
+  assert.ok(warnings.some(warning => warning.includes('failed to archive or stop migration-created session')
+    && warning.includes(result.project.lead.sessionId)))
+  assert.equal(registry.calls.delete, 0)
+  const reused = registry.get('ws-target-existing')
+  assert.ok(reused)
+  assert.ok(reused.detachCalls.includes(result.project.lead.sessionId))
+  assert.ok(ctx.sessions.has(result.project.lead.sessionId))
+  assert.ok(ctx.sessions.has(owner.sessionId))
 })
 
 test('rollback never deletes a pre-existing target workspace and reports deletion failures as warnings', async t => {
@@ -830,9 +979,16 @@ test('rolls back staging metadata after a Host restart and cleans partial migrat
   assert.ok(registry.get(sourceWorkspaceId))
   assert.equal(registry.get(result.workspaceId), undefined)
   assert.ok(registry.deletedWorkspaceIds.includes(result.workspaceId))
+  assert.deepEqual(registry.archiveSessionCalls, [{
+    sessionId: result.project.lead.sessionId,
+    options: { stopActivity: true },
+  }])
   assert.ok(ctx.sessions.has(result.project.lead.sessionId))
+  assert.equal(ctx.subagents.activations.length, 0)
   for (const member of result.project.members.filter(candidate => candidate.role !== 'lead')) {
-    assert.ok(ctx.sessions.has(member.teamOwnerSessionId))
+    assert.equal(member.sessionId, null)
+    assert.equal(Object.hasOwn(member, 'teamOwnerSessionId'), false)
+    assert.equal(Object.hasOwn(member, 'live'), false)
   }
 
   const updated = await host.updateProject({ projectId: source.project.id, name: 'Recovered source is writable' }, sourceLead)
