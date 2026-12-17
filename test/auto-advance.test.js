@@ -538,6 +538,42 @@ test('requests one delivery report per completed task collection and stops after
   assert.equal(leadAgent.followups.length, 3)
 })
 
+test('keeps native-completed pending-review tasks out of completion reminders until approval', async t => {
+  const { ctx, host } = await setup(t)
+  const { project, leadAgent } = await startedProject(host, 'Pending native completion')
+  const { created, submitted } = await dispatchAndSubmit(host, ctx, project.id)
+  const nativeCompleted = await ctx.agentTeams.updateTask(leadAgent, {
+    taskId: created.task.id,
+    expectedRevision: submitted.task.revision,
+    action: 'complete',
+  })
+  assert.equal(nativeCompleted.status, 'completed')
+  assert.equal((await host.listState()).tasks.find(task => task.id === created.task.id).status, 'review')
+
+  await host.autoAdvanceTick()
+  assert.equal(leadAgent.followups.length, 2)
+  const reviewReminder = followupText(leadAgent)
+  assert.match(reviewReminder, /team_review_task/)
+  assert.match(reviewReminder, /任务尚未完成/)
+  assert.match(reviewReminder, /审核通过前不要提交 outcome=completed/)
+  assert.doesNotMatch(reviewReminder, /全部完成/)
+  assert.doesNotMatch(reviewReminder, /team_submit_project_report/)
+
+  const approved = await host.reviewTask({
+    projectId: project.id,
+    taskId: created.task.id,
+    expectedRevision: nativeCompleted.revision,
+    decision: 'approve',
+  }, leadAgent)
+  assert.equal(approved.task.status, 'done')
+  assert.equal(approved.task.reviewStatus, 'approved')
+
+  await host.autoAdvanceTick()
+  assert.equal(leadAgent.followups.length, 3)
+  assert.match(followupText(leadAgent), /全部完成/)
+  assert.match(followupText(leadAgent), /team_submit_project_report/)
+})
+
 test('does not repeat the report reminder when an active project already has a report', async t => {
   const { ctx, host } = await setup(t)
   const { project, leadAgent } = await startedProject(host, 'Existing report')

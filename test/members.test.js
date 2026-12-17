@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { TeamHost } from '../lib/host.js'
 import { isGenericExecutor, memberDocPath, selectExecutorReplacement, taskSessionTitle } from '../lib/members.js'
-import { dispatchInstruction, initialLeadInstruction, leadSystemPrompt } from '../lib/prompt.js'
+import { dispatchInstruction, initialLeadInstruction, leadSystemPrompt, migrationLeadInstruction } from '../lib/prompt.js'
 import { MetadataStore } from '../lib/store.js'
 import { FakeContext } from './helpers/fake-runtime.js'
 
@@ -109,6 +109,29 @@ test('adds document ownership to lead and dispatch prompts', () => {
   assert.match(initialLeadInstruction(project), /you perform overall review and final acceptance and must not replace testing members or fabricate validation results/)
   assert.match(prompt, /If you are a testing member, execute the validation yourself and record actual test evidence/)
   assert.match(prompt, /the Team Lead performs overall review and final acceptance/)
+})
+
+test('lead prompts reject completion until native completion, acceptance, and approval gates all pass', () => {
+  const project = {
+    id: 'project-1',
+    name: 'Completion semantics',
+    goal: 'Use the same completion gate as the board',
+    directory: process.cwd(),
+    migrationSourceProjectId: 'source-project',
+  }
+  const prompts = [
+    leadSystemPrompt(project),
+    initialLeadInstruction(project),
+    migrationLeadInstruction(project),
+  ]
+  for (const prompt of prompts) {
+    assert.match(prompt, /a submitted delivery, all acceptance items marked done, or passing tests do not by themselves mean the task is complete/)
+    assert.match(prompt, /native status="completed" is insufficient without review approval/)
+    assert.match(prompt, /Only native status="completed" AND at least one acceptance criterion with every item done AND reviewStatus="approved" counts as completed\/done/)
+    assert.match(prompt, /reviewStatus is pending, changes_requested, or none/)
+    assert.match(prompt, /never as completed\/done/)
+    assert.match(prompt, /never submit an outcome="completed" project report/)
+  }
 })
 
 test('returns docPath in project output without persisting it', async t => {

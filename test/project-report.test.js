@@ -151,6 +151,19 @@ test('rejects completed reports until at least one task exists and every task pa
   assert.equal(submitted.project.status, 'completed')
 })
 
+test('documents all three completion gates in the project report tool', async t => {
+  const { ctx, host, projectId } = await setup(t)
+  const reportTool = ctx.toolDefinitions.find(tool => tool.name === 'team_submit_project_report')
+  assert.ok(reportTool)
+  assert.match(reportTool.description, /status=completed/)
+  assert.match(reportTool.description, /every acceptance item done/)
+  assert.match(reportTool.description, /reviewStatus=approved/)
+  assert.match(reportTool.parameters.outcome.description, /status=completed/)
+  assert.match(reportTool.parameters.outcome.description, /all acceptance criteria done/)
+  assert.match(reportTool.parameters.outcome.description, /reviewStatus=approved/)
+  assert.equal((await host.getProject(projectId)).status, 'active')
+})
+
 test('validates report fields before changing project state', async t => {
   const { store, host, lead, projectId } = await setup(t)
   const invalidPayloads = [

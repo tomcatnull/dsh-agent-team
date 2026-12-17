@@ -227,6 +227,46 @@ test('historical native completions without a valid acceptance review never coun
   assert.equal((await store.read()).projects.find(project => project.id === projectId).report, undefined)
 })
 
+test('keeps native-completed tasks under review until the lead approves the delivery', async t => {
+  const { ctx, store, host, lead, projectId } = await setup(t)
+  const { created, claimed } = await createClaimedTask(host, lead, projectId, ['Verified result'])
+  const submitted = await host.submitTask({
+    projectId,
+    taskId: created.task.id,
+    expectedRevision: claimed.task.revision,
+    evidence: 'Implemented and verified',
+    criteriaIds: claimed.task.acceptance.map(item => item.id),
+  }, lead)
+  assert.equal(submitted.task.status, 'review')
+  assert.equal(submitted.task.reviewStatus, 'pending')
+  assert.equal(submitted.task.acceptance.every(item => item.done === true), true)
+  const completed = await ctx.agentTeams.updateTask(lead, {
+    taskId: submitted.task.id,
+    expectedRevision: submitted.task.revision,
+    action: 'complete',
+  })
+  assert.equal(completed.status, 'completed')
+
+  const state = await host.listState()
+  assert.equal(state.tasks.find(task => task.id === created.task.id).status, 'review')
+  assert.equal(state.overview.doneTasks, 0)
+  assert.equal(state.overview.completionRate, 0)
+
+  await assert.rejects(
+    host.submitProjectReport({
+      projectId,
+      outcome: 'completed',
+      summary: '原生任务已完成，但尚未审核通过。',
+      deliverables: [],
+      risks: [],
+    }, lead),
+    error => error.status === 409 && error.code === 'PROJECT_TASKS_NOT_COMPLETED',
+  )
+  const stored = (await store.read()).projects.find(project => project.id === projectId)
+  assert.equal(stored.status, 'active')
+  assert.equal(stored.report, undefined)
+})
+
 test('a failed approved metadata write leaves a native-completed task visibly blocked', async t => {
   const { ctx, store, host, lead, projectId } = await setup(t)
   const { created, claimed } = await createClaimedTask(host, lead, projectId, ['Verified result'])
