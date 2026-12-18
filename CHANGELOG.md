@@ -2,6 +2,24 @@
 
 本项目使用 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.6.9] - 2026-12-18
+
+### 新增
+
+- 团队用量统计只读接入 DSH `dsh-cost-meter` Service `costMeter`，工作台首页展示总 Token、费用、请求数、缓存命中率与项目用量排行。
+- 项目详情新增 **用量** 页签，提供用量趋势、模型占比、成员用量、任务消耗与 Session 活动明细，成员表支持筛选与展开明细。
+- 支持 `today` / `7d` / `30d` / `all` 时间范围与 `api` / `plan` / `total` 统计口径，默认 `all` 与 `total`；日期按宿主本地时区计算且包含起止日，费用统一以 CNY 展示，总览与项目内视图使用同一筛选口径。
+
+### 数据口径与限制
+
+- 用量与费用直接来自 cost-meter 已有记录，插件只读取和聚合，**不另建账本，不写入、重置、校准或修改 cost-meter 数据**，也不改变 DSH 计费行为。
+- 总 Token 为 `input + output + cacheRead + cacheWrite`，`reasoning` 单列不重复加总；缓存命中率为 `cacheRead / (input + cacheRead + cacheWrite)`，分母为 0 时显示 `—`。
+- 金额区分 `apiCost`、`planCost` 与 `total`：`planCost = max(0, cost - apiCost)` 为订阅用量的 API 等值，不代表额外扣款；所有金额均为估算而非发票。CNY 只使用 cost-meter 已记录或冻结的换算，缺失时显示 `— / 未知` 并标记 `partial`。
+- 按项目、成员、任务与 Session 的既有映射归属；历史记录缺少映射时进入 **未归属（unassigned）**，不强行摊派给当前项目，归属不完整不会被展示为确定消耗。覆盖率与未归属在首页、项目、成员和任务视图中均按全局原始 Session 口径计算；日志、价格或映射缺失时显示覆盖率与“部分数据”提示，并区分缺失 CNY 的会话和未定价调用，缺失不等于免费。
+- 归属按原始 Session 行逐 `sessionId` 精确计算，Lead、成员与任务不重复叠加；任务优先使用执行记录与工作 Session，不按时间窗推断。共享 Session 无法拆分时进入任务级未归属或歧义记录，无法精确还原的记录进入全局未归属。
+- `costMeter` 服务缺失或不可用时显示 `unavailable`（“未安装或未启用 dsh-cost-meter”），不将缺失数据当作零用量；其他团队协作功能不受影响。
+- 目录迁移创建的副本项目**不继承源项目用量**；源项目已有历史仍归源项目，副本从自身新 Session 的用量开始统计。
+
 ## [1.6.8] - 2026-12-18
 
 ### 修复

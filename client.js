@@ -39,9 +39,21 @@ window.__ModuleLoader__.load({
     const TASK_STATUSES = ['backlog', 'ready', 'in_progress', 'review', 'done', 'blocked'];
     const PROJECT_DETAIL_TABS = Object.freeze([
       { id: 'overview', labelKey: 'projectTabOverview' },
+      { id: 'usage', labelKey: 'projectTabUsage' },
       { id: 'pipeline', labelKey: 'projectTabPipeline' },
       { id: 'board', labelKey: 'projectTabBoard' },
       { id: 'members', labelKey: 'projectTabMembers' },
+    ]);
+    const USAGE_RANGES = Object.freeze([
+      { id: 'today', labelKey: 'usageRangeToday' },
+      { id: '7d', labelKey: 'usageRange7d' },
+      { id: '30d', labelKey: 'usageRange30d' },
+      { id: 'all', labelKey: 'usageRangeAll' },
+    ]);
+    const USAGE_BASES = Object.freeze([
+      { id: 'api', labelKey: 'usageBasisApi' },
+      { id: 'plan', labelKey: 'usageBasisPlan' },
+      { id: 'total', labelKey: 'usageBasisTotal' },
     ]);
     const REPORT_OUTCOMES = Object.freeze({
       completed: { labelKey: 'reportOutcomeCompleted', tone: 'success' },
@@ -590,9 +602,97 @@ window.__ModuleLoader__.load({
       projectStats: '项目统计',
       projectTabsLabel: '项目视图',
       projectTabOverview: '概览',
+      projectTabUsage: '用量',
       projectTabPipeline: '任务时间线',
       projectTabBoard: '看板',
       projectTabMembers: '成员',
+      usageSectionTitle: '用量统计',
+      usageSectionHint: '按费用口径查看模型调用与缓存使用情况。',
+      usageRangeLabel: '时间范围',
+      usageBasisLabel: '费用口径',
+      usageRangeToday: '今天',
+      usageRange7d: '近 7 天',
+      usageRange30d: '近 30 天',
+      usageRangeAll: '全部',
+      usageBasisApi: 'API 费用',
+      usageBasisPlan: '套餐费用',
+      usageBasisTotal: '总费用',
+      usageTotalTokens: '总 Token',
+      usageCost: '费用（CNY）',
+      usageCostUnknown: 'CNY 费用未知',
+      usageCostUnknownHint: '部分调用缺少 CNY 价格，未折算其他币种。',
+      usageRequests: '请求数',
+      usageCacheHitRate: '缓存命中率',
+      usageProjectRanking: '项目用量排行',
+      usageProjectRankingHint: '按总 Token 从高到低排列。',
+      usageRank: '排名',
+      usageProject: '项目',
+      usageModelCount: '模型数',
+      usageLoading: '正在加载用量统计…',
+      usageLoadFailed: '用量统计加载失败，项目数据不受影响。',
+      usageEmptyTitle: '暂无用量数据',
+      usageEmptyBody: '当前时间范围与费用口径下没有模型调用记录。',
+      usageUnavailableTitle: '用量统计不可用',
+      usageUnavailable: '未安装或未启用 dsh-cost-meter',
+      usagePartialTitle: '用量数据不完整',
+      usagePartial: '部分会话缺少用量数据，统计结果可能偏低。',
+      usageCoverage: '全局覆盖率 {percent}%',
+      usageCoverageDetail: '全局已覆盖 {covered} / {total} 个原始会话',
+      usageUnassigned: '全局未归属用量：{tokens} Token · {cost} · {calls} 次请求',
+      usageUnmappedSessions: '未映射 {count} 个会话',
+      usageMissingLogs: '缺少日志 {count} 个会话',
+      usageUnpricedCalls: '缺少价格 {count} 次请求',
+      usageMissingCny: '缺少 CNY 价格 {count} 个会话',
+      usageAmbiguousSessions: '多任务共享 {count} 个会话',
+      usageGeneratedAt: '生成于 {time}',
+      usageTrendTitle: '用量趋势',
+      usageTrendHint: '柱状为 Token，折线为所选口径费用；二者分别缩放。',
+      usageTrendTokens: 'Token',
+      usageTrendCost: '费用',
+      usageTrendEmpty: '当前范围暂无趋势数据。',
+      usageModelsTitle: '模型占比',
+      usageModelsHint: '按总 Token 计算占比。',
+      usageModelsEmpty: '当前范围暂无模型数据。',
+      usageMembersTitle: '成员用量',
+      usageMembersHint: '展开成员可查看模型与任务明细。',
+      usageMembersEmpty: '当前范围暂无成员用量。',
+      usageMemberFilter: '筛选成员',
+      usageMemberFilterPlaceholder: '搜索成员名称或角色',
+      usageMember: '成员',
+      usageRole: '角色',
+      usageModel: '模型',
+      usageInput: '输入',
+      usageOutput: '输出',
+      usageCacheRead: '缓存读取',
+      usageCacheWrite: '缓存写入',
+      usageTotal: '总 Token',
+      usageRelatedTasks: '关联任务',
+      usageLastActivity: '最近活动',
+      usageExpandMember: '展开成员明细：{name}',
+      usageCollapseMember: '收起成员明细：{name}',
+      usageMemberDetails: '成员明细',
+      usageMemberDetailsEmpty: '该成员当前范围暂无模型或任务明细。',
+      usageTasksTitle: '任务消耗排行',
+      usageTasksHint: '按总 Token 从高到低排列。',
+      usageTask: '任务',
+      usageStatus: '状态',
+      usageOwner: '负责人',
+      usageSessionCount: 'Session 数',
+      usageTasksEmpty: '当前范围暂无任务用量。',
+      usageSessionsTitle: 'Session 明细',
+      usageSessionsHint: '展示当前范围已归属的模型会话。',
+      usageSession: 'Session',
+      usageSessionsEmpty: '当前范围暂无 Session 明细。',
+      usageActivitiesTitle: '活动明细',
+      usageActivitiesEmpty: '当前范围暂无活动记录。',
+      usageActivityTime: '时间',
+      usageActivityType: '类型',
+      usageActivityActor: '成员',
+      usageActivityDetail: '详情',
+      usageNoDescription: '暂无描述',
+      usageUnknownModel: '未知模型',
+      usageMoreModels: '等 {count} 个模型',
+      usageDetails: '详情',
       timelineSummary: '时间线摘要',
       timelineAriaLabel: '任务时间线',
       timelineLegend: '任务状态',
@@ -1317,9 +1417,96 @@ window.__ModuleLoader__.load({
       projectStats: 'Project statistics',
       projectTabsLabel: 'Project views',
       projectTabOverview: 'Overview',
+      projectTabUsage: 'Usage',
       projectTabPipeline: 'Task timeline',
       projectTabBoard: 'Board',
       projectTabMembers: 'Members',
+      usageSectionTitle: 'Usage',
+      usageSectionHint: 'Review model calls and cache usage by cost basis.',
+      usageRangeLabel: 'Time range',
+      usageBasisLabel: 'Cost basis',
+      usageRangeToday: 'Today',
+      usageRange7d: 'Last 7 days',
+      usageRange30d: 'Last 30 days',
+      usageRangeAll: 'All time',
+      usageBasisApi: 'API cost',
+      usageBasisPlan: 'Plan cost',
+      usageBasisTotal: 'Total cost',
+      usageTotalTokens: 'Total tokens',
+      usageCost: 'Cost (CNY)',
+      usageCostUnknown: 'CNY cost unknown',
+      usageCostUnknownHint: 'Some calls have no CNY price. Other currencies are not converted.',
+      usageRequests: 'Requests',
+      usageCacheHitRate: 'Cache hit rate',
+      usageProjectRanking: 'Project usage ranking',
+      usageProjectRankingHint: 'Sorted by total tokens, highest first.',
+      usageRank: 'Rank',
+      usageProject: 'Project',
+      usageModelCount: 'Models',
+      usageLoading: 'Loading usage…',
+      usageLoadFailed: 'Usage could not be loaded. Project data is unaffected.',
+      usageEmptyTitle: 'No usage data',
+      usageEmptyBody: 'No model calls match this time range and cost basis.',
+      usageUnavailableTitle: 'Usage unavailable',
+      usageUnavailable: 'dsh-cost-meter is not installed or enabled',
+      usagePartialTitle: 'Incomplete usage data',
+      usagePartial: 'Some sessions have no usage data, so totals may be understated.',
+      usageCoverage: 'Global coverage: {percent}%',
+      usageCoverageDetail: '{covered} of {total} raw sessions covered globally',
+      usageUnassigned: 'Global unassigned: {tokens} tokens · {cost} · {calls} requests',
+      usageUnmappedSessions: '{count} unmapped sessions',
+      usageMissingLogs: '{count} sessions missing logs',
+      usageUnpricedCalls: '{count} unpriced calls',
+      usageMissingCny: '{count} sessions missing CNY prices',
+      usageAmbiguousSessions: '{count} sessions shared by multiple tasks',
+      usageGeneratedAt: 'Generated {time}',
+      usageTrendTitle: 'Usage trend',
+      usageTrendHint: 'Bars show tokens and the line shows the selected cost basis; each series is scaled independently.',
+      usageTrendTokens: 'Tokens',
+      usageTrendCost: 'Cost',
+      usageTrendEmpty: 'No trend data for this range.',
+      usageModelsTitle: 'Model share',
+      usageModelsHint: 'Share of total tokens.',
+      usageMembersTitle: 'Member usage',
+      usageMembersHint: 'Expand a member to inspect model and task details.',
+      usageMembersEmpty: 'No member usage for this range.',
+      usageMemberFilter: 'Filter members',
+      usageMemberFilterPlaceholder: 'Search member name or role',
+      usageMember: 'Member',
+      usageRole: 'Role',
+      usageModel: 'Model',
+      usageInput: 'Input',
+      usageOutput: 'Output',
+      usageCacheRead: 'Cache read',
+      usageCacheWrite: 'Cache write',
+      usageTotal: 'Total tokens',
+      usageRelatedTasks: 'Related tasks',
+      usageLastActivity: 'Last activity',
+      usageExpandMember: 'Expand member details: {name}',
+      usageCollapseMember: 'Collapse member details: {name}',
+      usageMemberDetails: 'Member details',
+      usageMemberDetailsEmpty: 'No model or task details for this member in the current range.',
+      usageTasksTitle: 'Task consumption ranking',
+      usageTasksHint: 'Sorted by total tokens, highest first.',
+      usageTask: 'Task',
+      usageStatus: 'Status',
+      usageOwner: 'Owner',
+      usageSessionCount: 'Sessions',
+      usageTasksEmpty: 'No task usage for this range.',
+      usageSessionsTitle: 'Session details',
+      usageSessionsHint: 'Attributed model sessions in the current range.',
+      usageSession: 'Session',
+      usageSessionsEmpty: 'No session details for this range.',
+      usageActivitiesTitle: 'Activity details',
+      usageActivitiesEmpty: 'No activity for this range.',
+      usageActivityTime: 'Time',
+      usageActivityType: 'Type',
+      usageActivityActor: 'Member',
+      usageActivityDetail: 'Details',
+      usageNoDescription: 'No description',
+      usageUnknownModel: 'Unknown model',
+      usageMoreModels: '{count} more models',
+      usageDetails: 'Details',
       timelineSummary: 'Timeline summary',
       timelineAriaLabel: 'Task timeline',
       timelineLegend: 'Task statuses',
@@ -2231,6 +2418,82 @@ window.__ModuleLoader__.load({
 .at-apply-result-reason{margin-top:3px;color:var(--dsw-alias-label-secondary);font-size:11px}
 .at-confirm-copy{margin:0;color:var(--dsw-alias-label-secondary);white-space:pre-wrap;overflow-wrap:anywhere}
 .at-create-team-preview{margin-top:12px;padding:11px;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;background:var(--dsw-alias-bg-layer-1)}
+.at-usage{display:grid;gap:14px;min-width:0;margin:0 0 26px}
+.at-usage-panel{min-width:0;padding:18px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1)}
+.at-usage-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;min-width:0}
+.at-usage-heading{min-width:0}
+.at-usage-title{margin:0;font-size:16px;font-weight:650}
+.at-usage-hint{margin:5px 0 0;color:var(--dsw-alias-label-secondary);font-size:12px}
+.at-usage-filters{display:flex;flex-wrap:wrap;align-items:end;justify-content:flex-end;gap:8px;flex-shrink:0}
+.at-usage-filter{display:grid;gap:4px;min-width:120px;color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:600}
+.at-usage-filter .at-select{min-height:34px;padding:5px 28px 5px 9px;font-size:12px}
+.at-usage-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0}
+.at-usage-kpis .at-stat{padding:13px}
+.at-usage-kpis .at-stat-value{font-size:22px;overflow-wrap:anywhere}
+.at-usage-state{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-height:180px;padding:28px;border:1px dashed var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);text-align:center}
+.at-usage-state-title{margin:0;color:var(--dsw-alias-label-primary);font-size:15px;font-weight:650}
+.at-usage-state-body{max-width:560px;margin:0;color:var(--dsw-alias-label-secondary);font-size:12px;overflow-wrap:anywhere}
+.at-usage-state-error{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary)}
+.at-usage-state-warn{border-color:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-state-warn-primary)}
+.at-usage-notice{display:flex;align-items:flex-start;gap:10px;margin:0;padding:11px 12px;border:1px solid var(--dsw-alias-state-warn-primary);border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 7%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);font-size:12px;overflow-wrap:anywhere}
+.at-usage-notice strong{color:var(--dsw-alias-state-warn-primary)}
+.at-usage-notice p{margin:0}
+.at-usage-notice p+p{margin-top:4px;color:var(--dsw-alias-label-secondary)}
+.at-usage-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px 12px;color:var(--dsw-alias-label-secondary);font-size:11px}
+.at-usage-table-wrap{min-width:0;overflow-x:auto;border:1px solid var(--dsw-alias-border-l1);border-radius:10px}
+.at-usage-table-wrap:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.at-usage-table{width:100%;min-width:720px;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+.at-usage-table th,.at-usage-table td{padding:10px 11px;border-bottom:1px solid var(--dsw-alias-border-l1);text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.at-usage-table th{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:650;white-space:nowrap}
+.at-usage-table td{color:var(--dsw-alias-label-primary)}
+.at-usage-table tbody tr:last-child td{border-bottom:0}
+.at-usage-table .at-usage-number{text-align:right;white-space:nowrap}
+.at-usage-table .at-usage-actions{width:1%;white-space:nowrap}
+.at-usage-member-name{display:flex;align-items:center;gap:8px;min-width:0;font-weight:650}
+.at-usage-member-toggle{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:30px;height:30px;padding:0;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;cursor:pointer}
+.at-usage-member-toggle:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
+.at-usage-member-toggle[aria-expanded="true"]{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}
+.at-usage-member-detail-cell{padding:0!important;background:var(--dsw-alias-bg-layer-2)}
+.at-usage-member-details{display:grid;gap:12px;padding:14px}
+.at-usage-subtitle{margin:0;font-size:12px;font-weight:650}
+.at-usage-inline-list{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.at-usage-inline-item{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:7px 9px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);font-size:11px;overflow-wrap:anywhere}
+.at-usage-inline-item span:last-child{color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}
+.at-usage-filter-row{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:10px;margin-bottom:12px}
+.at-usage-search{display:grid;gap:4px;min-width:min(100%,260px);color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:600}
+.at-usage-ranking-name{display:grid;gap:4px;min-width:160px}
+.at-usage-ranking-bar{width:100%;max-width:260px;height:5px;overflow:hidden;border-radius:999px;background:var(--dsw-alias-bg-layer-2)}
+.at-usage-ranking-bar span{display:block;height:100%;border-radius:inherit;background:var(--dsw-alias-brand-primary)}
+.at-usage-trend-chart{min-width:0}
+.at-usage-trend-plot{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(10px,1fr);align-items:end;gap:6px;height:180px;padding:8px 4px 0;border-bottom:1px solid var(--dsw-alias-border-l2);background:linear-gradient(to bottom,var(--dsw-alias-bg-layer-2) 1px,transparent 1px);background-size:100% 25%}
+.at-usage-trend-column{display:flex;align-items:flex-end;justify-content:center;height:100%;min-width:0}
+.at-usage-trend-bar{width:68%;min-height:1px;border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 72%,var(--dsw-alias-bg-layer-1))}
+.at-usage-trend-line{position:absolute;inset:8px 4px 0;width:calc(100% - 8px);height:calc(100% - 8px);overflow:visible;pointer-events:none}
+.at-usage-trend-line polyline{fill:none;stroke:var(--dsw-alias-state-warn-primary);stroke-width:2;vector-effect:non-scaling-stroke}
+.at-usage-trend-line circle{fill:var(--dsw-alias-bg-layer-1);stroke:var(--dsw-alias-state-warn-primary);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.at-usage-trend-labels{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(10px,1fr);gap:6px;padding:6px 4px 0;color:var(--dsw-alias-label-secondary);font-size:10px;text-align:center}
+.at-usage-trend-labels span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.at-usage-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;color:var(--dsw-alias-label-secondary);font-size:11px}
+.at-usage-legend-item{display:inline-flex;align-items:center;gap:5px;min-width:0}
+.at-usage-legend-dot{flex-shrink:0;width:8px;height:8px;border-radius:50%;background:currentColor}
+.at-usage-color-0{color:var(--dsw-alias-brand-primary)}
+.at-usage-color-1{color:var(--dsw-alias-state-success-primary)}
+.at-usage-color-2{color:var(--dsw-alias-state-warn-primary)}
+.at-usage-color-3{color:var(--dsw-alias-state-idle-primary)}
+.at-usage-color-4{color:var(--dsw-alias-state-error-primary)}
+.at-usage-color-5{color:var(--dsw-alias-label-secondary)}
+.at-usage-model-bar{display:flex;height:14px;overflow:hidden;border-radius:999px;background:var(--dsw-alias-bg-layer-2)}
+.at-usage-model-segment{height:100%;min-width:1px;background:currentColor}
+.at-usage-activity-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.at-usage-activity{display:grid;grid-template-columns:130px minmax(0,1fr);gap:10px;padding:10px 11px;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;background:var(--dsw-alias-bg-layer-2);font-size:12px;overflow-wrap:anywhere}
+.at-usage-activity-time{color:var(--dsw-alias-label-secondary);font-size:11px}
+.at-usage-activity-head{display:flex;flex-wrap:wrap;gap:4px 9px;font-weight:600}
+.at-usage-activity-detail{margin-top:4px;color:var(--dsw-alias-label-secondary);font-size:11px;white-space:pre-wrap}
+.at-usage-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:1180px){.at-usage-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:980px){.at-usage-head{align-items:stretch;flex-direction:column}.at-usage-filters{justify-content:flex-start}}
+@media(max-width:680px){.at-usage-panel{padding:14px}.at-usage-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.at-usage-filter{flex:1 1 120px}.at-usage-trend-plot{height:150px}.at-usage-activity{grid-template-columns:minmax(0,1fr)}.at-usage-member-details{padding:10px}}
+@media(max-width:420px){.at-usage-kpis{grid-template-columns:minmax(0,1fr)}.at-usage-filters{align-items:stretch;flex-direction:column}.at-usage-filter{width:100%}}
 @keyframes at-drawer-in{from{transform:translateX(-12px);opacity:0}to{transform:translateX(0);opacity:1}}
 @keyframes at-spin{to{transform:rotate(360deg)}}
 @media(max-width:1180px){.at-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -2324,6 +2587,325 @@ window.__ModuleLoader__.load({
       } catch (error) {
         return date.toLocaleString('zh-CN');
       }
+    }
+
+    function usageRecord(value) {
+      return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+    }
+
+    function usageNumber(value) {
+      const number = typeof value === 'number' ? value : Number(value);
+      return Number.isFinite(number) ? number : 0;
+    }
+
+    function usageNullableNumber(value) {
+      return value === null || value === undefined || value === '' ? null : usageNumber(value);
+    }
+
+    function usageDateKey(date) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    function usageRangeParams(range, basis, now = new Date()) {
+      const params = { basis: USAGE_BASES.some(item => item.id === basis) ? basis : 'total' };
+      if (range === 'all') return params;
+      const days = range === 'today' ? 1 : range === '30d' ? 30 : 7;
+      const end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const start = new Date(end);
+      start.setDate(start.getDate() - days + 1);
+      params.from = usageDateKey(start);
+      params.to = usageDateKey(end);
+      return params;
+    }
+
+    function usageUrl(path, params) {
+      const query = new URLSearchParams();
+      for (const [name, value] of Object.entries(params || {})) {
+        if (value === null || value === undefined || value === '') continue;
+        query.append(name, String(value));
+      }
+      const search = query.toString();
+      return `${API_URL}${path}${search ? `?${search}` : ''}`;
+    }
+
+    async function fetchUsage(path, params, t, signal) {
+      let response;
+      try {
+        response = await fetch(usageUrl(path, params), {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+          cache: 'no-store',
+          signal,
+        });
+      } catch (error) {
+        if (error && error.name === 'AbortError') throw error;
+        const networkError = new Error(translate(t, 'error_network'));
+        networkError.code = 'NETWORK_ERROR';
+        throw networkError;
+      }
+      const data = await parseResponse(response, t);
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        const invalidError = new Error(translate(t, 'error_invalid'));
+        invalidError.code = 'INVALID_RESPONSE';
+        throw invalidError;
+      }
+      return data;
+    }
+
+    function useUsageResource({ path, params, active = true, t }) {
+      const requestKey = JSON.stringify(params || {});
+      const [reloadToken, setReloadToken] = React.useState(0);
+      const [state, setState] = React.useState({ data: null, loading: Boolean(active), error: '' });
+      const retry = React.useCallback(() => setReloadToken(value => value + 1), []);
+      React.useEffect(() => {
+        if (!active) {
+          setState(current => current.loading ? { ...current, loading: false } : current);
+          return undefined;
+        }
+        const controller = new AbortController();
+        let cancelled = false;
+        setState({ data: null, loading: true, error: '' });
+        fetchUsage(path, params, t, controller.signal).then(data => {
+          if (!cancelled) setState({ data, loading: false, error: '' });
+        }).catch(error => {
+          if (cancelled || error && error.name === 'AbortError') return;
+          setState({ data: null, loading: false, error: localizeError(error, t) });
+        });
+        return () => {
+          cancelled = true;
+          controller.abort();
+        };
+      }, [path, requestKey, active, reloadToken]);
+      return { ...state, retry };
+    }
+
+    function usageTotals(value) {
+      const source = usageRecord(value && value.totals ? value.totals : value);
+      const input = usageNumber(source.input);
+      const output = usageNumber(source.output);
+      const cacheRead = usageNumber(source.cacheRead);
+      const cacheWrite = usageNumber(source.cacheWrite);
+      const reasoning = usageNumber(source.reasoning);
+      return {
+        input,
+        output,
+        cacheRead,
+        cacheWrite,
+        reasoning,
+        calls: usageNumber(source.calls),
+        cost: usageNullableNumber(source.cost),
+        apiCost: usageNullableNumber(source.apiCost),
+        planCost: usageNullableNumber(source.planCost),
+        totalTokens: source.totalTokens === null || source.totalTokens === undefined || source.totalTokens === ''
+          ? input + output + cacheRead + cacheWrite
+          : usageNumber(source.totalTokens),
+      };
+    }
+
+    function usageCost(totals, basis) {
+      const value = basis === 'api' ? totals.apiCost : basis === 'plan' ? totals.planCost : totals.cost;
+      return value === null || value === undefined ? null : usageNumber(value);
+    }
+
+    function usageCacheHitRate(totals) {
+      const denominator = totals.input + totals.cacheRead + totals.cacheWrite;
+      return denominator > 0 ? (totals.cacheRead / denominator) * 100 : null;
+    }
+
+    function formatUsageNumber(value) {
+      if (value === null || value === undefined || value === '') return '—';
+      try {
+        return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 }).format(usageNumber(value));
+      } catch (error) {
+        return String(usageNumber(value));
+      }
+    }
+
+    function formatUsageCost(value) {
+      if (value === null || value === undefined || value === '') return '—';
+      try {
+        return `¥${new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(usageNumber(value))}`;
+      } catch (error) {
+        return `¥${usageNumber(value)}`;
+      }
+    }
+
+    function formatUsagePercent(value) {
+      if (value === null || value === undefined || value === '') return '—';
+      return `${new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 }).format(usageNumber(value))}%`;
+    }
+
+    function usageModelRows(value) {
+      const source = Array.isArray(value) ? value : value && typeof value === 'object'
+        ? Object.entries(value).map(([model, row]) => typeof row === 'object' && row !== null ? { model, ...row } : { model, totals: row })
+        : [];
+      return source.map((item, index) => {
+        const row = typeof item === 'string' ? { model: item } : usageRecord(item);
+        const model = row.model || row.modelName || row.name || row.id || `model-${index + 1}`;
+        return {
+          id: String(model),
+          name: String(model),
+          provider: typeof row.provider === 'string' ? row.provider : '',
+          totals: usageTotals(row),
+        };
+      });
+    }
+
+    function usageModelSummary(value, t, limit = 2) {
+      const models = usageModelRows(value);
+      if (!models.length) return { label: '—', title: '—' };
+      const names = [...new Set(models.map(model => model.name))];
+      const shown = names.slice(0, limit).join(' · ');
+      const remaining = Math.max(0, names.length - limit);
+      return {
+        label: remaining > 0 ? `${shown} · ${translate(t, 'usageMoreModels', { count: remaining })}` : shown,
+        title: names.join(' · '),
+      };
+    }
+
+    function usageMemberRows(value) {
+      return (Array.isArray(value) ? value : []).map((item, index) => {
+        const row = usageRecord(item);
+        const id = row.memberId || row.id || `member-${index + 1}`;
+        return {
+          id: String(id),
+          name: row.name || row.memberName || String(id),
+          role: typeof row.role === 'string' ? row.role : '',
+          totals: usageTotals(row),
+          models: usageModelRows(row.models || row.model),
+          taskCount: row.taskCount === undefined ? usageNumber(row.relatedTaskCount) : usageNumber(row.taskCount),
+          tasks: Array.isArray(row.tasks) ? row.tasks : [],
+          lastActivityAt: row.lastActivityAt || row.lastActiveAt || row.updatedAt || null,
+        };
+      });
+    }
+
+    function usageTaskRows(value) {
+      return (Array.isArray(value) ? value : []).map((item, index) => {
+        const row = usageRecord(item);
+        const id = row.taskId || row.id || `task-${index + 1}`;
+        const owner = typeof row.owner === 'object' && row.owner ? row.owner.name : row.owner;
+        return {
+          id: String(id),
+          title: row.title || row.name || String(id),
+          status: row.status || 'unknown',
+          owner: row.ownerName || row.assigneeName || row.memberName || owner || row.assignee || '',
+          totals: usageTotals(row),
+          models: usageModelRows(row.models || row.model),
+          sessionCount: row.sessionCount === undefined
+            ? Array.isArray(row.sessions) ? row.sessions.length : usageNumber(row.sessionsCount)
+            : usageNumber(row.sessionCount),
+          lastActivityAt: row.lastActivityAt || row.lastActiveAt || row.updatedAt || null,
+        };
+      });
+    }
+
+    function usageSessionRows(value) {
+      return (Array.isArray(value) ? value : []).map((item, index) => {
+        const row = usageRecord(item);
+        return {
+          id: String(row.sessionId || row.id || `session-${index + 1}`),
+          title: row.title || row.name || row.sessionId || row.id || `session-${index + 1}`,
+          memberId: row.memberId || '',
+          memberName: row.memberName || '',
+          taskId: row.taskId || '',
+          taskTitle: row.taskTitle || '',
+          activityKind: row.activityKind || '',
+          totals: usageTotals(row),
+          models: usageModelRows(row.models || row.model),
+          lastActivityAt: row.lastActivityAt || row.updatedAt || row.createdAt || null,
+          activities: Array.isArray(row.activities) ? row.activities : [],
+        };
+      });
+    }
+
+    function usageTrendRows(value) {
+      return (Array.isArray(value) ? value : []).map((item, index) => {
+        const row = usageRecord(item);
+        return {
+          id: String(row.date || row.bucket || row.period || row.label || row.time || index),
+          label: row.date || row.label || row.bucket || row.period || String(index + 1),
+          totals: usageTotals(row),
+        };
+      });
+    }
+
+    function usageActivityRows(data) {
+      const explicit = Array.isArray(data && data.activities) ? data.activities : Array.isArray(data && data.activity) ? data.activity : [];
+      const rows = explicit.length ? explicit : usageSessionRows(data && data.sessions).map(session => ({
+        at: session.lastActivityAt,
+        type: session.activityKind,
+        actor: session.memberName,
+        description: session.title,
+        sessionId: session.id,
+      }));
+      return rows.map((item, index) => {
+        const row = usageRecord(item);
+        return {
+          id: String(row.id || `${row.at || row.time || index}-${index}`),
+          at: row.at || row.time || row.createdAt || row.lastActivityAt || null,
+          type: row.type || row.activityKind || row.kind || '',
+          actor: row.actor || row.memberName || row.ownerName || '',
+          description: row.description || row.detail || row.title || row.summary || '',
+          sessionId: row.sessionId || '',
+        };
+      });
+    }
+
+    function usageCoverage(data) {
+      const coverage = usageRecord(data && data.coverage);
+      const mapped = usageNumber(coverage.mappedSessions === undefined ? coverage.coveredSessions : coverage.mappedSessions);
+      const unmapped = usageNumber(coverage.unmappedSessions);
+      const total = coverage.totalSessions === undefined ? mapped + unmapped : usageNumber(coverage.totalSessions);
+      let percent = null;
+      if (coverage.percent !== undefined && coverage.percent !== null) percent = usageNumber(coverage.percent);
+      else if (coverage.ratio !== undefined && coverage.ratio !== null) {
+        const ratio = usageNumber(coverage.ratio);
+        percent = ratio <= 1 ? ratio * 100 : ratio;
+      } else if (total > 0) percent = (mapped / total) * 100;
+      return {
+        percent,
+        mapped,
+        total,
+        unmapped,
+        missingLogs: usageNumber(coverage.missingLogSessions),
+        unpricedCalls: usageNumber(coverage.unpricedCalls),
+        missingCny: usageNumber(coverage.missingCnySessions),
+        ambiguous: usageNumber(coverage.ambiguousSessions),
+        leadAggregate: usageNumber(coverage.leadAggregateSessions),
+        nativeStateErrors: usageNumber(coverage.nativeStateErrors),
+      };
+    }
+
+    function usageUnassigned(data) {
+      const source = usageRecord(data && data.unassigned);
+      return {
+        sessionCount: usageNumber(source.sessionCount === undefined && Array.isArray(source.sessions) ? source.sessions.length : source.sessionCount),
+        totals: usageTotals(source.totals || source),
+      };
+    }
+
+    function usageAvailability(data) {
+      const value = data && data.availability;
+      return value === 'unavailable' || value === 'partial' ? value : 'ready';
+    }
+
+    function usageHasData(data) {
+      if (!data) return false;
+      const totals = usageTotals(data.totals || data);
+      if (totals.calls > 0 || totals.totalTokens > 0 || usageNumber(totals.cost) > 0) return true;
+      return ['projects', 'members', 'tasks', 'sessions', 'models', 'trend'].some(key => Array.isArray(data[key]) && data[key].length > 0);
+    }
+
+    function usageCostUnknown(data, basis) {
+      if (!data || usageAvailability(data) === 'unavailable') return false;
+      const totals = usageTotals(data.totals || data);
+      const coverage = usageCoverage(data);
+      return usageCost(totals, basis) === null && (totals.calls > 0 || totals.totalTokens > 0)
+        || coverage.unpricedCalls > 0 || coverage.missingCny > 0;
     }
 
     function localizeError(error, t) {
@@ -8314,6 +8896,543 @@ window.__ModuleLoader__.load({
       );
     }
 
+    function UsageFilters({ range, basis, onRangeChange, onBasisChange, t }) {
+      const idPrefix = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
+      return h('div', { className: 'at-usage-filters' },
+        h('label', { className: 'at-usage-filter', htmlFor: `${idPrefix}-range` },
+          translate(t, 'usageRangeLabel'),
+          h('select', {
+            id: `${idPrefix}-range`,
+            className: 'at-select',
+            value: range,
+            onChange: event => onRangeChange(event.target.value),
+          }, USAGE_RANGES.map(item => h('option', { key: item.id, value: item.id }, translate(t, item.labelKey)))),
+        ),
+        h('label', { className: 'at-usage-filter', htmlFor: `${idPrefix}-basis` },
+          translate(t, 'usageBasisLabel'),
+          h('select', {
+            id: `${idPrefix}-basis`,
+            className: 'at-select',
+            value: basis,
+            onChange: event => onBasisChange(event.target.value),
+          }, USAGE_BASES.map(item => h('option', { key: item.id, value: item.id }, translate(t, item.labelKey)))),
+        ),
+      );
+    }
+
+    function UsageMeta({ data, range, basis, t, locale }) {
+      const rangeItem = USAGE_RANGES.find(item => item.id === range) || USAGE_RANGES[3];
+      const basisItem = USAGE_BASES.find(item => item.id === basis) || USAGE_BASES[2];
+      return h('div', { className: 'at-usage-meta' },
+        h('span', null, `${translate(t, 'usageRangeLabel')}: ${translate(t, rangeItem.labelKey)} · ${translate(t, basisItem.labelKey)}`),
+        data && data.generatedAt ? h('span', null, translate(t, 'usageGeneratedAt', { time: formatTime(data.generatedAt, locale, t) })) : null,
+      );
+    }
+
+    function UsageNotice({ data, basis, t }) {
+      if (!data || usageAvailability(data) === 'unavailable') return null;
+      const coverage = usageCoverage(data);
+      const unassigned = usageUnassigned(data);
+      const notices = [];
+      if (usageAvailability(data) === 'partial') {
+        const details = [];
+        if (coverage.percent !== null) details.push(translate(t, 'usageCoverage', { percent: formatUsagePercent(coverage.percent) }));
+        if (coverage.total > 0) details.push(translate(t, 'usageCoverageDetail', { covered: formatUsageNumber(coverage.mapped), total: formatUsageNumber(coverage.total) }));
+        const issues = [];
+        if (coverage.unmapped > 0) issues.push(translate(t, 'usageUnmappedSessions', { count: formatUsageNumber(coverage.unmapped) }));
+        if (coverage.missingLogs > 0) issues.push(translate(t, 'usageMissingLogs', { count: formatUsageNumber(coverage.missingLogs) }));
+        if (coverage.unpricedCalls > 0) issues.push(translate(t, 'usageUnpricedCalls', { count: formatUsageNumber(coverage.unpricedCalls) }));
+        if (coverage.missingCny > 0) issues.push(translate(t, 'usageMissingCny', { count: formatUsageNumber(coverage.missingCny) }));
+        if (coverage.ambiguous > 0) issues.push(translate(t, 'usageAmbiguousSessions', { count: formatUsageNumber(coverage.ambiguous) }));
+        if (issues.length) details.push(issues.join(' · '));
+        if (unassigned.sessionCount > 0 || unassigned.totals.calls > 0 || unassigned.totals.totalTokens > 0) {
+          details.push(translate(t, 'usageUnassigned', {
+            tokens: formatUsageNumber(unassigned.totals.totalTokens),
+            cost: formatUsageCost(usageCost(unassigned.totals, basis)),
+            calls: formatUsageNumber(unassigned.totals.calls),
+          }));
+        }
+        notices.push(h('div', { className: 'at-usage-notice', role: 'status', key: 'partial' },
+          h('strong', null, translate(t, 'usagePartialTitle')),
+          h('p', null, translate(t, 'usagePartial')),
+          details.length ? h('p', null, details.join('；')) : null,
+        ));
+      }
+      if (usageCostUnknown(data, basis)) {
+        notices.push(h('div', { className: 'at-usage-notice', role: 'status', key: 'unknown-cost' },
+          h('strong', null, translate(t, 'usageCostUnknown')),
+          h('p', null, translate(t, 'usageCostUnknownHint')),
+        ));
+      }
+      return notices.length ? h(React.Fragment, null, notices) : null;
+    }
+
+    function UsageState({ kind, message, onRetry, t }) {
+      if (kind === 'loading') {
+        return h('div', { className: 'at-usage-state', role: 'status', 'aria-live': 'polite' },
+          h('span', { className: 'at-spinner', 'aria-hidden': true }),
+          h('p', { className: 'at-usage-state-body' }, translate(t, 'usageLoading')),
+        );
+      }
+      if (kind === 'error') {
+        return h('div', { className: 'at-usage-state at-usage-state-error', role: 'alert' },
+          h('p', { className: 'at-usage-state-title' }, translate(t, 'usageLoadFailed')),
+          message ? h('p', { className: 'at-usage-state-body' }, message) : null,
+          h(Button, { onClick: onRetry }, translate(t, 'retry')),
+        );
+      }
+      if (kind === 'unavailable') {
+        return h('div', { className: 'at-usage-state at-usage-state-warn', role: 'status' },
+          h('p', { className: 'at-usage-state-title' }, translate(t, 'usageUnavailableTitle')),
+          h('p', { className: 'at-usage-state-body' }, translate(t, 'usageUnavailable')),
+          h(Button, { onClick: onRetry }, translate(t, 'retry')),
+        );
+      }
+      return h('div', { className: 'at-usage-state', role: 'status' },
+        h('p', { className: 'at-usage-state-title' }, translate(t, 'usageEmptyTitle')),
+        h('p', { className: 'at-usage-state-body' }, translate(t, 'usageEmptyBody')),
+      );
+    }
+
+    function UsageKpiCards({ totals, basis, t }) {
+      const cards = [
+        [translate(t, 'usageTotalTokens'), formatUsageNumber(totals.totalTokens)],
+        [translate(t, 'usageCost'), formatUsageCost(usageCost(totals, basis))],
+        [translate(t, 'usageRequests'), formatUsageNumber(totals.calls)],
+        [translate(t, 'usageCacheHitRate'), formatUsagePercent(usageCacheHitRate(totals))],
+      ];
+      return h('div', { className: 'at-usage-kpis' }, cards.map(([label, value]) => h(StatCard, { key: label, label, value })));
+    }
+
+    function UsageProjectRanking({ projects, basis, t, onOpenProject }) {
+      const rows = (Array.isArray(projects) ? projects : []).map((item, index) => {
+        const row = usageRecord(item);
+        return {
+          id: String(row.projectId || row.id || `project-${index + 1}`),
+          name: row.name || row.projectName || String(row.projectId || row.id || index + 1),
+          totals: usageTotals(row),
+          modelCount: Array.isArray(row.models) ? row.models.length : usageNumber(row.modelCount),
+        };
+      }).sort((left, right) => right.totals.totalTokens - left.totals.totalTokens);
+      if (!rows.length) return h(UsageState, { kind: 'empty', t });
+      const maxTokens = Math.max(...rows.map(row => row.totals.totalTokens), 1);
+      return h('section', { className: 'at-usage-panel', 'aria-labelledby': 'at-usage-project-ranking-title' },
+        h('div', { className: 'at-usage-head' },
+          h('div', { className: 'at-usage-heading' },
+            h('h3', { className: 'at-usage-title', id: 'at-usage-project-ranking-title' }, translate(t, 'usageProjectRanking')),
+            h('p', { className: 'at-usage-hint' }, translate(t, 'usageProjectRankingHint')),
+          ),
+        ),
+        h('div', { className: 'at-usage-table-wrap', tabIndex: 0, role: 'region', 'aria-label': translate(t, 'usageProjectRanking') },
+          h('table', { className: 'at-usage-table' },
+            h('thead', null, h('tr', null,
+              h('th', { scope: 'col' }, translate(t, 'usageRank')),
+              h('th', { scope: 'col' }, translate(t, 'usageProject')),
+              h('th', { scope: 'col', className: 'at-usage-number' }, translate(t, 'usageTotalTokens')),
+              h('th', { scope: 'col', className: 'at-usage-number' }, translate(t, 'usageCost')),
+              h('th', { scope: 'col', className: 'at-usage-number' }, translate(t, 'usageModelCount')),
+            )),
+            h('tbody', null, rows.map((row, index) => h('tr', { key: row.id },
+              h('td', null, index + 1),
+              h('td', null, h('div', { className: 'at-usage-ranking-name' },
+                typeof onOpenProject === 'function'
+                  ? h('button', { type: 'button', className: 'at-link-button', onClick: () => onOpenProject(row.id) }, row.name)
+                  : h('span', null, row.name),
+                h('span', { className: 'at-usage-ranking-bar', 'aria-hidden': true },
+                  h('span', { style: { width: `${Math.max(0, (row.totals.totalTokens / maxTokens) * 100)}%` } }),
+                ),
+              )),
+              h('td', { className: 'at-usage-number' }, formatUsageNumber(row.totals.totalTokens)),
+              h('td', { className: 'at-usage-number' }, formatUsageCost(usageCost(row.totals, basis))),
+              h('td', { className: 'at-usage-number' }, formatUsageNumber(row.modelCount)),
+            ))),
+          ),
+        ),
+      );
+    }
+
+    function UsageTrendChart({ trend, basis, t, locale }) {
+      const descriptionId = React.useId();
+      const rows = usageTrendRows(trend);
+      if (!rows.length) return h('p', { className: 'at-hint' }, translate(t, 'usageTrendEmpty'));
+      const maxTokens = Math.max(...rows.map(row => row.totals.totalTokens), 1);
+      const costValues = rows.map(row => usageCost(row.totals, basis));
+      const knownCosts = costValues.filter(value => value !== null);
+      const maxCost = Math.max(...knownCosts.map(value => usageNumber(value)), 0);
+      const points = rows.map((row, index) => {
+        const cost = costValues[index];
+        if (cost === null) return null;
+        const x = rows.length === 1 ? 50 : (index / (rows.length - 1)) * 100;
+        const y = maxCost > 0 ? 96 - (usageNumber(cost) / maxCost) * 88 : 96;
+        return { x, y };
+      }).filter(Boolean);
+      return h('div', { className: 'at-usage-trend-chart' },
+        h('p', { className: 'at-usage-hint', id: descriptionId }, translate(t, 'usageTrendHint')),
+        h('div', {
+          className: 'at-usage-trend-plot',
+          role: 'img',
+          'aria-label': translate(t, 'usageTrendTitle'),
+          'aria-describedby': descriptionId,
+        },
+          rows.map((row, index) => h('div', { className: 'at-usage-trend-column', key: row.id, title: `${row.label}: ${formatUsageNumber(row.totals.totalTokens)} Token · ${formatUsageCost(costValues[index])}` },
+            h('span', {
+              className: 'at-usage-trend-bar',
+              style: { height: `${Math.max(0, (row.totals.totalTokens / maxTokens) * 100)}%` },
+            }),
+          )),
+          points.length ? h('svg', {
+            className: 'at-usage-trend-line',
+            viewBox: '0 0 100 100',
+            preserveAspectRatio: 'none',
+            'aria-hidden': true,
+          },
+            h('polyline', { points: points.map(point => `${point.x},${point.y}`).join(' ') }),
+            points.map((point, index) => h('circle', { key: index, cx: point.x, cy: point.y, r: 1.4 })),
+          ) : null,
+        ),
+        h('div', { className: 'at-usage-trend-labels', 'aria-hidden': true }, rows.map(row => h('span', { key: row.id, title: row.label }, row.label))),
+        h('div', { className: 'at-usage-legend' },
+          h('span', { className: 'at-usage-legend-item at-usage-color-0' }, h('span', { className: 'at-usage-legend-dot', 'aria-hidden': true }), translate(t, 'usageTrendTokens')),
+          h('span', { className: 'at-usage-legend-item at-usage-color-2' }, h('span', { className: 'at-usage-legend-dot', 'aria-hidden': true }), translate(t, 'usageTrendCost')),
+        ),
+        h('ul', { className: 'at-usage-sr-only' }, rows.map((row, index) => h('li', { key: row.id },
+          `${row.label}: ${formatUsageNumber(row.totals.totalTokens)} Token, ${formatUsageCost(costValues[index])}`,
+        ))),
+      );
+    }
+
+    function UsageModelShare({ models, t }) {
+      const rows = usageModelRows(models).sort((left, right) => right.totals.totalTokens - left.totals.totalTokens);
+      if (!rows.length) return h('p', { className: 'at-hint' }, translate(t, 'usageModelsEmpty'));
+      const total = rows.reduce((sum, row) => sum + row.totals.totalTokens, 0);
+      return h('div', null,
+        h('p', { className: 'at-usage-hint' }, translate(t, 'usageModelsHint')),
+        h('div', { className: 'at-usage-model-bar', role: 'img', 'aria-label': translate(t, 'usageModelsTitle') },
+          rows.map((row, index) => h('span', {
+            key: row.id,
+            className: `at-usage-model-segment at-usage-color-${index % 6}`,
+            style: { width: `${total > 0 ? (row.totals.totalTokens / total) * 100 : 0}%` },
+            title: `${row.name}: ${formatUsageNumber(row.totals.totalTokens)} Token`,
+          })),
+        ),
+        h('div', { className: 'at-usage-legend' }, rows.map((row, index) => h('span', { className: `at-usage-legend-item at-usage-color-${index % 6}`, key: row.id },
+          h('span', { className: 'at-usage-legend-dot', 'aria-hidden': true }),
+          `${row.name} · ${formatUsageNumber(row.totals.totalTokens)} Token · ${formatUsagePercent(total > 0 ? (row.totals.totalTokens / total) * 100 : 0)}`,
+        ))),
+      );
+    }
+
+    function UsageMemberDetails({ projectId, memberId, params, fallbackModels, fallbackTasks, basis, t, locale }) {
+      const resource = useUsageResource({
+        path: '/usage/member',
+        params: { projectId, memberId, ...params },
+        t,
+      });
+      if (resource.loading) return h(UsageState, { kind: 'loading', t });
+      if (resource.error) return h(UsageState, { kind: 'error', message: resource.error, onRetry: resource.retry, t });
+      const data = resource.data || {};
+      const models = usageModelRows(data.models);
+      const tasks = usageTaskRows(data.tasks);
+      const modelRows = models.length ? models : usageModelRows(fallbackModels);
+      const taskRows = tasks.length ? tasks : usageTaskRows(fallbackTasks);
+      if (!modelRows.length && !taskRows.length) return h('p', { className: 'at-hint' }, translate(t, 'usageMemberDetailsEmpty'));
+      return h('div', { className: 'at-usage-member-details' },
+        h('section', null,
+          h('h4', { className: 'at-usage-subtitle' }, translate(t, 'usageModel')),
+          modelRows.length ? h('ul', { className: 'at-usage-inline-list' }, modelRows.map(model => h('li', { className: 'at-usage-inline-item', key: model.id },
+            h('span', null, model.name),
+            h('span', null, `${formatUsageNumber(model.totals.totalTokens)} Token · ${formatUsageCost(usageCost(model.totals, basis))}`),
+          ))) : h('p', { className: 'at-hint' }, translate(t, 'usageModelsEmpty')),
+        ),
+        h('section', null,
+          h('h4', { className: 'at-usage-subtitle' }, translate(t, 'usageTasksTitle')),
+          taskRows.length ? h('ul', { className: 'at-usage-inline-list' }, taskRows.map(task => h('li', { className: 'at-usage-inline-item', key: task.id },
+            h('span', null, task.title, ' · ', statusLabel(t, task.status)),
+            h('span', null, `${formatUsageNumber(task.totals.totalTokens)} Token · ${formatUsageCost(usageCost(task.totals, basis))} · ${formatTime(task.lastActivityAt, locale, t)}`),
+          ))) : h('p', { className: 'at-hint' }, translate(t, 'usageTasksEmpty')),
+        ),
+      );
+    }
+
+    function UsageMembersTable({ members, projectId, params, basis, t, locale }) {
+      const [filter, setFilter] = React.useState('');
+      const [expanded, setExpanded] = React.useState(() => new Set());
+      const rows = usageMemberRows(members).sort((left, right) => right.totals.totalTokens - left.totals.totalTokens);
+      const query = filter.trim().toLocaleLowerCase();
+      const visible = rows.filter(row => !query || `${row.name} ${row.role}`.toLocaleLowerCase().includes(query));
+      const toggle = id => setExpanded(current => {
+        const next = new Set(current);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      });
+      return h('section', { className: 'at-usage-panel', 'aria-labelledby': 'at-usage-members-title' },
+        h('div', { className: 'at-usage-head' },
+          h('div', { className: 'at-usage-heading' },
+            h('h3', { className: 'at-usage-title', id: 'at-usage-members-title' }, translate(t, 'usageMembersTitle')),
+            h('p', { className: 'at-usage-hint' }, translate(t, 'usageMembersHint')),
+          ),
+        ),
+        h('div', { className: 'at-usage-filter-row' },
+          h('label', { className: 'at-usage-search' },
+            translate(t, 'usageMemberFilter'),
+            h('input', {
+              className: 'at-input',
+              type: 'search',
+              value: filter,
+              placeholder: translate(t, 'usageMemberFilterPlaceholder'),
+              onChange: event => setFilter(event.target.value),
+            }),
+          ),
+          h('span', { className: 'at-hint' }, `${visible.length} / ${rows.length}`),
+        ),
+        !rows.length ? h('p', { className: 'at-hint' }, translate(t, 'usageMembersEmpty'))
+          : !visible.length ? h('p', { className: 'at-hint' }, translate(t, 'usageEmptyBody'))
+            : h('div', { className: 'at-usage-table-wrap', tabIndex: 0, role: 'region', 'aria-label': translate(t, 'usageMembersTitle') },
+              h('table', { className: 'at-usage-table' },
+                h('thead', null, h('tr', null,
+                  h('th', { scope: 'col' }, translate(t, 'usageMember')),
+                  h('th', { scope: 'col' }, translate(t, 'usageRole')),
+                  h('th', { scope: 'col' }, translate(t, 'usageModel')),
+                  h('th', { scope: 'col', className: 'at-usage-number' }, translate(t, 'usageInput')),
+                  h('th', { scope: 'col', className: 'at-usage-number' }, translate(t, 'usageOutput')),
+                  h('th', { scope: 'col', className: 'at-usage-number' }, translate(t, 'usageCacheRead')),
+                  h('th', { scope: 'col', className: 'at-usage-number' }, translate(t, 'usageCacheWrite')),
+                  h('th', { scope: 'col', className: 'at-usage-number' }, translate(t, 'usageTotalTokens')),
+                  h('th', { scope: 'col', className: 'at-usage-number' }, translate(t, 'usageCost')),
+                  h('th', { scope: 'col', className: 'at-usage-number' }, translate(t, 'usageRelatedTasks')),
+                  h('th', { scope: 'col' }, translate(t, 'usageLastActivity')),
+                  h('th', { scope: 'col', className: 'at-usage-actions' }, translate(t, 'usageDetails')),
+                )),
+                h('tbody', null, visible.map(row => {
+                  const isExpanded = expanded.has(row.id);
+                  const detailId = `at-usage-member-${row.id.replace(/[^a-zA-Z0-9_-]/g, '-')}-details`;
+                  const modelSummary = usageModelSummary(row.models, t);
+                  return h(React.Fragment, { key: row.id },
+                    h('tr', null,
+                      h('td', null, h('div', { className: 'at-usage-member-name' }, row.name)),
+                      h('td', null, row.role || '—'),
+                      h('td', { title: modelSummary.title }, modelSummary.label),
+                      h('td', { className: 'at-usage-number' }, formatUsageNumber(row.totals.input)),
+                      h('td', { className: 'at-usage-number' }, formatUsageNumber(row.totals.output)),
+                      h('td', { className: 'at-usage-number' }, formatUsageNumber(row.totals.cacheRead)),
+                      h('td', { className: 'at-usage-number' }, formatUsageNumber(row.totals.cacheWrite)),
+                      h('td', { className: 'at-usage-number' }, formatUsageNumber(row.totals.totalTokens)),
+                      h('td', { className: 'at-usage-number' }, formatUsageCost(usageCost(row.totals, basis))),
+                      h('td', { className: 'at-usage-number' }, formatUsageNumber(row.taskCount)),
+                      h('td', null, formatTime(row.lastActivityAt, locale, t)),
+                      h('td', { className: 'at-usage-actions' }, h('button', {
+                        type: 'button',
+                        className: 'at-usage-member-toggle',
+                        'aria-expanded': isExpanded,
+                        'aria-controls': detailId,
+                        'aria-label': translate(t, isExpanded ? 'usageCollapseMember' : 'usageExpandMember', { name: row.name }),
+                        onClick: () => toggle(row.id),
+                      }, isExpanded ? '−' : '+')),
+                    ),
+                    isExpanded ? h('tr', { key: `${row.id}-details` },
+                      h('td', { className: 'at-usage-member-detail-cell', colSpan: 12, id: detailId },
+                        h(UsageMemberDetails, {
+                          projectId,
+                          memberId: row.id,
+                          params,
+                          fallbackModels: row.models,
+                          fallbackTasks: row.tasks,
+                          basis,
+                          t,
+                          locale,
+                        }),
+                      ),
+                    ) : null,
+                  );
+                })),
+              ),
+            ),
+      );
+    }
+
+    function UsageTasksTable({ tasks, projectId, basis, t, locale, onOpenTask }) {
+      const rows = usageTaskRows(tasks).sort((left, right) => right.totals.totalTokens - left.totals.totalTokens);
+      if (!rows.length) return h('section', { className: 'at-usage-panel' },
+        h('h3', { className: 'at-usage-title' }, translate(t, 'usageTasksTitle')),
+        h('p', { className: 'at-hint' }, translate(t, 'usageTasksEmpty')),
+      );
+      return h('section', { className: 'at-usage-panel', 'aria-labelledby': 'at-usage-tasks-title' },
+        h('div', { className: 'at-usage-head' },
+          h('div', { className: 'at-usage-heading' },
+            h('h3', { className: 'at-usage-title', id: 'at-usage-tasks-title' }, translate(t, 'usageTasksTitle')),
+            h('p', { className: 'at-usage-hint' }, translate(t, 'usageTasksHint')),
+          ),
+        ),
+        h('div', { className: 'at-usage-table-wrap', tabIndex: 0, role: 'region', 'aria-label': translate(t, 'usageTasksTitle') },
+          h('table', { className: 'at-usage-table' },
+            h('thead', null, h('tr', null,
+              h('th', { scope: 'col' }, translate(t, 'usageTask')),
+              h('th', { scope: 'col' }, translate(t, 'usageStatus')),
+              h('th', { scope: 'col' }, translate(t, 'usageOwner')),
+              h('th', { scope: 'col', className: 'at-usage-number' }, translate(t, 'usageTotalTokens')),
+              h('th', { scope: 'col', className: 'at-usage-number' }, translate(t, 'usageCost')),
+              h('th', { scope: 'col' }, translate(t, 'usageModel')),
+              h('th', { scope: 'col', className: 'at-usage-number' }, translate(t, 'usageSessionCount')),
+              h('th', { scope: 'col' }, translate(t, 'usageLastActivity')),
+            )),
+            h('tbody', null, rows.map(task => {
+              const modelSummary = usageModelSummary(task.models, t);
+              return h('tr', { key: task.id },
+                h('td', null, typeof onOpenTask === 'function'
+                  ? h('button', { type: 'button', className: 'at-link-button', onClick: () => onOpenTask(projectId, task.id) }, task.title)
+                  : task.title),
+                h('td', null, h(Badge, { tone: statusTone(task.status) }, statusLabel(t, task.status))),
+                h('td', null, task.owner || translate(t, 'unassigned')),
+                h('td', { className: 'at-usage-number' }, formatUsageNumber(task.totals.totalTokens)),
+                h('td', { className: 'at-usage-number' }, formatUsageCost(usageCost(task.totals, basis))),
+                h('td', { title: modelSummary.title }, modelSummary.label),
+                h('td', { className: 'at-usage-number' }, formatUsageNumber(task.sessionCount)),
+                h('td', null, formatTime(task.lastActivityAt, locale, t)),
+              );
+            })),
+          ),
+        ),
+      );
+    }
+
+    function UsageSessionsTable({ sessions, basis, t, locale }) {
+      const rows = usageSessionRows(sessions);
+      if (!rows.length) return h('section', { className: 'at-usage-panel' },
+        h('h3', { className: 'at-usage-title' }, translate(t, 'usageSessionsTitle')),
+        h('p', { className: 'at-hint' }, translate(t, 'usageSessionsEmpty')),
+      );
+      return h('section', { className: 'at-usage-panel', 'aria-labelledby': 'at-usage-sessions-title' },
+        h('div', { className: 'at-usage-head' },
+          h('div', { className: 'at-usage-heading' },
+            h('h3', { className: 'at-usage-title', id: 'at-usage-sessions-title' }, translate(t, 'usageSessionsTitle')),
+            h('p', { className: 'at-usage-hint' }, translate(t, 'usageSessionsHint')),
+          ),
+        ),
+        h('div', { className: 'at-usage-table-wrap', tabIndex: 0, role: 'region', 'aria-label': translate(t, 'usageSessionsTitle') },
+          h('table', { className: 'at-usage-table' },
+            h('thead', null, h('tr', null,
+              h('th', { scope: 'col' }, translate(t, 'usageSession')),
+              h('th', { scope: 'col' }, translate(t, 'usageMember')),
+              h('th', { scope: 'col' }, translate(t, 'usageTask')),
+              h('th', { scope: 'col' }, translate(t, 'usageActivityType')),
+              h('th', { scope: 'col' }, translate(t, 'usageModel')),
+              h('th', { scope: 'col', className: 'at-usage-number' }, translate(t, 'usageTotalTokens')),
+              h('th', { scope: 'col', className: 'at-usage-number' }, translate(t, 'usageCost')),
+            )),
+            h('tbody', null, rows.map(session => {
+              const modelSummary = usageModelSummary(session.models, t);
+              return h('tr', { key: session.id },
+                h('td', null, h('span', { title: session.id }, session.title)),
+                h('td', null, session.memberName || session.memberId || '—'),
+                h('td', null, session.taskTitle || session.taskId || '—'),
+                h('td', null, session.activityKind || '—'),
+                h('td', { title: modelSummary.title }, modelSummary.label),
+                h('td', { className: 'at-usage-number' }, formatUsageNumber(session.totals.totalTokens)),
+                h('td', { className: 'at-usage-number' }, formatUsageCost(usageCost(session.totals, basis))),
+              );
+            })),
+          ),
+        ),
+      );
+    }
+
+    function UsageActivitiesList({ data, t, locale }) {
+      const rows = usageActivityRows(data);
+      if (!rows.length) return h('section', { className: 'at-usage-panel' },
+        h('h3', { className: 'at-usage-title' }, translate(t, 'usageActivitiesTitle')),
+        h('p', { className: 'at-hint' }, translate(t, 'usageActivitiesEmpty')),
+      );
+      return h('section', { className: 'at-usage-panel', 'aria-labelledby': 'at-usage-activities-title' },
+        h('h3', { className: 'at-usage-title', id: 'at-usage-activities-title' }, translate(t, 'usageActivitiesTitle')),
+        h('ol', { className: 'at-usage-activity-list' }, rows.map(row => h('li', { className: 'at-usage-activity', key: row.id },
+          h('span', { className: 'at-usage-activity-time' }, formatTime(row.at, locale, t)),
+          h('div', null,
+            h('div', { className: 'at-usage-activity-head' },
+              row.type ? h('span', null, row.type) : null,
+              row.actor ? h('span', null, row.actor) : null,
+              row.sessionId ? h('span', { className: 'at-hint' }, row.sessionId) : null,
+            ),
+            h('div', { className: 'at-usage-activity-detail' }, row.description || translate(t, 'usageNoDescription')),
+          ),
+        ))),
+      );
+    }
+
+    function UsageOverviewSection({ t, locale, onOpenProject }) {
+      const [range, setRange] = React.useState('all');
+      const [basis, setBasis] = React.useState('total');
+      const titleId = React.useId();
+      const params = usageRangeParams(range, basis);
+      const resource = useUsageResource({ path: '/usage/summary', params, t });
+      const data = resource.data;
+      const totals = usageTotals(data && data.totals);
+      return h('section', { className: 'at-usage', 'aria-labelledby': titleId, 'aria-busy': resource.loading ? true : undefined },
+        h('div', { className: 'at-usage-head' },
+          h('div', { className: 'at-usage-heading' },
+            h('h2', { className: 'at-usage-title', id: titleId }, translate(t, 'usageSectionTitle')),
+            h('p', { className: 'at-usage-hint' }, translate(t, 'usageSectionHint')),
+          ),
+          h(UsageFilters, { range, basis, onRangeChange: setRange, onBasisChange: setBasis, t }),
+        ),
+        resource.loading ? h(UsageState, { kind: 'loading', t })
+          : resource.error ? h(UsageState, { kind: 'error', message: resource.error, onRetry: resource.retry, t })
+            : !data ? h(UsageState, { kind: 'error', onRetry: resource.retry, t })
+              : usageAvailability(data) === 'unavailable' ? h(UsageState, { kind: 'unavailable', onRetry: resource.retry, t })
+                : h(React.Fragment, null,
+                  h(UsageMeta, { data, range, basis, t, locale }),
+                  h(UsageNotice, { data, basis, t }),
+                  usageHasData(data) ? h(React.Fragment, null,
+                    h(UsageKpiCards, { totals, basis, t }),
+                    h(UsageProjectRanking, { projects: data.projects, basis, t, onOpenProject }),
+                  ) : h(UsageState, { kind: 'empty', t }),
+                ),
+      );
+    }
+
+    function ProjectUsagePanel({ projectId, active, t, locale, onOpenTask }) {
+      const [range, setRange] = React.useState('all');
+      const [basis, setBasis] = React.useState('total');
+      const titleId = React.useId();
+      const params = usageRangeParams(range, basis);
+      const resource = useUsageResource({ path: '/usage/project', params: { projectId, ...params }, active, t });
+      if (!active) return null;
+      const data = resource.data;
+      const totals = usageTotals(data && data.totals);
+      return h('section', { className: 'at-usage', 'aria-labelledby': titleId, 'aria-busy': resource.loading ? true : undefined },
+        h('div', { className: 'at-usage-head' },
+          h('div', { className: 'at-usage-heading' },
+            h('h2', { className: 'at-usage-title', id: titleId }, translate(t, 'usageSectionTitle')),
+            h('p', { className: 'at-usage-hint' }, translate(t, 'usageSectionHint')),
+          ),
+          h(UsageFilters, { range, basis, onRangeChange: setRange, onBasisChange: setBasis, t }),
+        ),
+        resource.loading ? h(UsageState, { kind: 'loading', t })
+          : resource.error ? h(UsageState, { kind: 'error', message: resource.error, onRetry: resource.retry, t })
+            : !data ? h(UsageState, { kind: 'error', onRetry: resource.retry, t })
+              : usageAvailability(data) === 'unavailable' ? h(UsageState, { kind: 'unavailable', onRetry: resource.retry, t })
+                : h(React.Fragment, null,
+                  h(UsageMeta, { data, range, basis, t, locale }),
+                  h(UsageNotice, { data, basis, t }),
+                  usageHasData(data) ? h(React.Fragment, null,
+                    h(UsageKpiCards, { totals, basis, t }),
+                    h('section', { className: 'at-usage-panel' },
+                      h('h3', { className: 'at-usage-title' }, translate(t, 'usageTrendTitle')),
+                      h(UsageTrendChart, { trend: data.trend, basis, t, locale }),
+                    ),
+                    h('section', { className: 'at-usage-panel' },
+                      h('h3', { className: 'at-usage-title' }, translate(t, 'usageModelsTitle')),
+                      h(UsageModelShare, { models: data.models, t }),
+                    ),
+                    h(UsageMembersTable, { members: data.members, projectId, params, basis, t, locale }),
+                    h(UsageTasksTable, { tasks: data.tasks, projectId, basis, t, locale, onOpenTask }),
+                    h(UsageSessionsTable, { sessions: data.sessions, basis, t, locale }),
+                    h(UsageActivitiesList, { data, t, locale }),
+                  ) : h(UsageState, { kind: 'empty', t }),
+                ),
+      );
+    }
+
     function Overview({ data, t, locale, onCreateProject, onImportProjects, onOpenProject, onStartLead, onDeleteProject, busy }) {
       const stats = data.overview || {};
       const projects = data.projects;
@@ -8328,6 +9447,7 @@ window.__ModuleLoader__.load({
       ];
       return h(React.Fragment, null,
         h('div', { className: 'at-stats' }, cards.map(([label, value]) => h(StatCard, { key: label, label, value }))),
+        h(UsageOverviewSection, { t, locale, onOpenProject }),
         h('div', { className: 'at-section-head' },
           h('h2', { className: 'at-section-title' }, translate(t, 'projects')),
           h(Button, { icon: 'plus', variant: 'primary', onClick: onCreateProject, busy }, translate(t, 'createProjectTitle')),
@@ -9034,7 +10154,8 @@ window.__ModuleLoader__.load({
           )
           : tab.id === 'pipeline' ? h(TaskTimeline, { project, tasks, t, locale, onOpenTask, onStartLead, onOpenLead, busy })
             : tab.id === 'board' ? h(Kanban, { project, tasks, t, locale, onOpenTask, onStartLead, onOpenLead, busy })
-              : h(ProjectMembers, { project, data, t, busy, onAddMember, onApplyTeam, onOpenMemberSession, readOnly }),
+              : tab.id === 'usage' ? h(ProjectUsagePanel, { projectId: project.id, active: activeTab === 'usage', t, locale, onOpenTask })
+                : h(ProjectMembers, { project, data, t, busy, onAddMember, onApplyTeam, onOpenMemberSession, readOnly }),
         ))),
       );
     }

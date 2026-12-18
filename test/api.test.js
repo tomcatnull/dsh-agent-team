@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { Readable } from 'node:stream'
 import test from 'node:test'
 import { apply } from '../index.js'
-import { API_PATH, MAX_BODY_BYTES } from '../lib/http.js'
+import { API_PATH, MAX_BODY_BYTES, USAGE_PATHS } from '../lib/http.js'
 import { FakeContext, installAgency, installWorkspaces, settle } from './helpers/fake-runtime.js'
 
 function mockResponse() {
@@ -59,10 +59,11 @@ test('registers the authenticated exact route and all nineteen JSON tools', asyn
   const ctx = new FakeContext()
   await apply(ctx, {})
   t.after(() => ctx.dispose())
-  assert.equal(ctx.routes.length, 1)
-  assert.equal(ctx.routes[0].kind, 'exact')
-  assert.equal(ctx.routes[0].path, API_PATH)
-  assert.equal(ctx.routes[0].auth, 'required')
+  assert.deepEqual(ctx.routes.map(route => route.path), [API_PATH, ...Object.values(USAGE_PATHS)])
+  for (const route of ctx.routes) {
+    assert.equal(route.kind, 'exact')
+    assert.equal(route.auth, 'required')
+  }
   assert.deepEqual(ctx.toolDefinitions.map(tool => tool.name).sort(), [
     'team_add_member',
     'team_apply_team',
@@ -450,7 +451,7 @@ test('keeps bundled experts when Agency is unavailable and preserves explicit im
   await apply(ctx, {})
   t.after(() => ctx.dispose())
   await settle()
-  assert.equal(ctx.routes.length, 1)
+  assert.equal(ctx.routes.length, 5)
   assert.equal(ctx.toolDefinitions.length, 19)
   assert.deepEqual(warnings, [])
 
